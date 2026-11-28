@@ -322,7 +322,7 @@ _deck_has_slate_ref(v) = v isa AbstractString ? startswith(v, "slate.") :
                          v isa AbstractDict && any(_deck_has_slate_ref, values(v))
 deck_fixes_colours(s) = !isempty(s["figures"]["slate-palette"]) && !_deck_has_slate_ref(s)
 
-# True when a hex colour is light (the luminance rule of `_export_is_light`).
+# True when a hex colour is light: its luminance is at least 0.5.
 function _hex_is_light(hex::AbstractString)
     h = lstrip(hex, '#')
     length(h) in (3, 4) && (h = join(c^2 for c in h[1:3]))
@@ -356,6 +356,12 @@ function _deck_css_value(s, v, g, k)
     return c === nothing ? "transparent" : c
 end
 
+# The two fixed numbers of the fit: at the text floor the figure scale goes down to `_FIT_FIG_FLOOR`,
+# and a display formula wider than its column is set smaller down to `_FIT_MATH_FLOOR`. The slides PDF
+# reads them in `FIT` (`_FIT_TYPST`), the live deck in the slide rule of `deck_settings_css`.
+const _FIT_FIG_FLOOR = 0.25
+const _FIT_MATH_FLOOR = 0.4
+
 """
     deck_settings_css(s) -> String
 
@@ -364,6 +370,8 @@ property per value, in `:where(…)` rules (specificity zero), so that a package
 A key whose value is a word of a fixed list (`code.syntax`, `figures.slate-palette`) has no property:
 Julia reads it. Each admonition category that sets a value has one more rule, on its
 `<slate-admonition>` element: it gives the `--deck-admonition-*` properties the values of the category.
+The slide rule also holds the two fixed floors of the fit (`--deck-fit-figure-floor`,
+`--deck-fit-math-floor`).
 """
 function deck_settings_css(s)
     root, slide = String[], String[]
@@ -375,6 +383,7 @@ function deck_settings_css(s)
         decl = string(_deck_css_name(g, k), ": ", _deck_css_value(s, s[g][k], g, k), ";")
         push!(g == "roles" || (g == "text" && k == "font") ? root : slide, decl)
     end
+    push!(slide, "--deck-fit-figure-floor: $(_deck_num(_FIT_FIG_FLOOR));", "--deck-fit-math-floor: $(_deck_num(_FIT_MATH_FLOOR));")
     cats = [string(":where(.deck-slide slate-admonition[category=\"", c, "\"]) { ",
                    join(("--deck-admonition-$k: $(_deck_css_value(s, v, "admonition", k));" for (k, v) in _sorted(d)), " "), " }\n")
             for (c, d) in _sorted(s["admonition"]) if d isa AbstractDict && !isempty(d)]

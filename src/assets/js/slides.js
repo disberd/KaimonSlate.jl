@@ -736,15 +736,18 @@
     _fitMath(body);
     if (_fitBody(body, charts)) body.classList.add('scroll');
   }
-  // The fit parameters of a slide. `textFloor` and `figCap` are the deck settings `fit.text-floor` and
-  // `fit.figure-cap` (`_fitSettings` reads them from the slide's custom properties); the PDF deck reads
-  // the same settings. `figFloor` and `mathFloor` are code, as in export_typst.jl `_FIT_TYPST`.
-  // `figCap` is a share of the slide height; `_sizeCanvas` writes it to `--figcap` for notebook.css.
-  const FIT = { textFloor: NaN, figFloor: 0.25, figCap: NaN, mathFloor: 0.4 };
+  // The fit parameters of a slide, from the custom properties of the slide (`_fitSettings`). `textFloor`
+  // and `figCap` are the deck settings `fit.text-floor` and `fit.figure-cap`; `figFloor` and `mathFloor`
+  // are fixed (deck_settings.jl `_FIT_FIG_FLOOR`, `_FIT_MATH_FLOOR`). The PDF deck reads the same
+  // numbers. `figCap` is a share of the slide height; `_sizeCanvas` writes it to `--figcap` for
+  // notebook.css.
+  const FIT = { textFloor: NaN, figFloor: NaN, figCap: NaN, mathFloor: NaN };
   function _fitSettings(slide) {
     const cs = getComputedStyle(slide);
     FIT.textFloor = parseFloat(cs.getPropertyValue('--deck-fit-text-floor'));
+    FIT.figFloor = parseFloat(cs.getPropertyValue('--deck-fit-figure-floor'));
     FIT.figCap = parseFloat(cs.getPropertyValue('--deck-fit-figure-cap'));
+    FIT.mathFloor = parseFloat(cs.getPropertyValue('--deck-fit-math-floor'));
   }
   // The fit search, the same as the PDF deck's `fit`. `over(s, f)` lays the slide out at text scale
   // `s` and figure scale `f` (all figures share it) and returns how far it overflows, in px.
@@ -1634,6 +1637,7 @@
   function _fitPreview(slide) {
     const body = slide.querySelector('.slide-body');
     slide.style.setProperty('--shrink', 1);
+    _fitSettings(slide);
     _fitMath(body);
     const host = slide.parentNode;
     if (_fitBody(body, [])) host.dataset.atFloor = '1'; else delete host.dataset.atFloor;

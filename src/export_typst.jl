@@ -322,14 +322,15 @@ function _column_widths(widths, w::Real, gap::Real)
 end
 
 # The figure geometry of a slide deck (see `_figure_ctx`), in px = u. The body is `body_width` of the deck
-# template, else the slide width less the base margins (240 u). A row of `n` cells shares it with
-# `columns.row-gap` between the cells. A markdown cell has the 16 u padding of `mdcell` on each side.
+# template, else the slide width less the base margin `_DECK_PAD_X` on each side. A row of `n` cells
+# shares it with `columns.row-gap` between the cells. A markdown cell has the padding `_MDCELL_PAD_X`
+# of `mdcell` on each side.
 # The figure cap is `fit.figure-cap` of the slide height.
 function _slide_figure_geometry(nb::LiveNotebook, ds, ratio::AbstractString, level::Integer, palette::AbstractString;
                                 page_palette::AbstractString = palette)
     W, H = deck_canvas(ratio)
     t = notebook_deck_template(nb)
-    body = something(t === nothing ? nothing : t.body_width, W - 240.0)
+    body = something(t === nothing ? nothing : t.body_width, W - 2.0 * _DECK_PAD_X)
     gaps = (columns = ds.values["columns"]["gap"].value, grid = ds.values["grid"]["gap"].value, pad = ds.values["grid"]["pad"].value)
     rowgap = ds.values["columns"]["row-gap"].value
     width = Dict{Tuple{String,Int},Float64}()
@@ -342,7 +343,7 @@ function _slide_figure_geometry(nb::LiveNotebook, ds, ratio::AbstractString, lev
             cw = (body - (length(fs) - 1) * rowgap) / length(fs)
             for f in fs
                 c = bycell[f.cell]
-                is_prose(c.kind) ? _interp_widths!(width, c.id, something(f.src, c.source), f.interpbase, cw - 32, gaps) :
+                is_prose(c.kind) ? _interp_widths!(width, c.id, something(f.src, c.source), f.interpbase, cw - 2 * _MDCELL_PAD_X, gaps) :
                                    (width[(c.id, 0)] = cw)
             end
         end
@@ -587,9 +588,14 @@ function _typst_preamble(title::AbstractString; style::AbstractString = "article
 end
 
 # ── Slide-deck preamble (16:9 / 16:10 / 4:3 landscape, one slide per page) ────────────────────────
-# Slide page geometry (width, height) for a 254mm-wide canvas. 16:9 is the default deck size.
-_slide_geom(ratio) = ratio == "4:3" ? ("254mm", "190.5mm") :
-                     ratio == "16:10" ? ("254mm", "158.75mm") : ("254mm", "142.875mm")
+# The page of a slide (width, height): 254 mm wide, at the aspect of the live canvas (`deck_canvas`).
+_slide_geom(ratio) = ((W, H) = deck_canvas(ratio); ("254mm", string(254 * H / W, "mm")))
+
+# The base margin of a slide at the sides and the side padding of a markdown cell on a slide, in u.
+# notebook.css gives the live deck the same numbers (`.deck-slide`, `.slide-title.md` and
+# `.deck-slide .slide-body .md`).
+const _DECK_PAD_X = 120
+const _MDCELL_PAD_X = 16
 
 # The size of a code listing on a slide: the deck setting `code.size`, times the factor of the `code`
 # option (its point size over the 8.5 pt of "small"; "normal" is "small").
@@ -597,9 +603,10 @@ _slide_code_size(code) =
     string(round(parse(Float64, chop(_code_size(code == "normal" ? "small" : code); tail = 2)) / 8.5; digits = 4),
            " * settings.code.size")
 
-# The fit parameters of a slide. The text floor and the figure cap are deck settings; `slides.js`
-# holds the same figure floor and math floor in `FIT`.
-const _FIT_TYPST = "(text-floor: settings.fit.text-floor, fig-floor: 0.25, fig-cap: settings.fit.figure-cap, math-floor: 0.4)"
+# The fit parameters of a slide. The text floor and the figure cap are deck settings; the figure floor
+# and the math floor are fixed (`_FIT_FIG_FLOOR`, `_FIT_MATH_FLOOR`; the live deck reads them from the
+# deck CSS).
+const _FIT_TYPST = "(text-floor: settings.fit.text-floor, fig-floor: $(_FIT_FIG_FLOOR), fig-cap: settings.fit.figure-cap, math-floor: $(_FIT_MATH_FLOOR))"
 
 # Preamble for the slides layout. Reuses the same block helpers as the article preamble but on a
 # landscape slide page with bigger type. It imports `deck-settings.typ` (`deck_settings_typ`):
@@ -635,7 +642,7 @@ function _typst_preamble_slides(title::AbstractString; syntax::AbstractString = 
     #let deckpaint(c) = if c == none { rgb(0, 0, 0, 0) } else { c }
     #let FIT = $_FIT_TYPST
     #set document(title: "$(_typ_str(title))")
-    #set page(width: SLIDE_W, height: SLIDE_H, margin: (top: 84 * u, x: 120 * u, bottom: 72 * u), fill: $(p.page))
+    #set page(width: SLIDE_W, height: SLIDE_H, margin: (top: 84 * u, x: $(_DECK_PAD_X) * u, bottom: 72 * u), fill: $(p.page))
     #set text(font: settings.text.font, size: settings.text.size, fill: $(p.text))$(rawtheme)
     #show raw: set text(font: settings.code.font)
     #set par(justify: false)
@@ -760,14 +767,16 @@ function _typst_preamble_slides(title::AbstractString; syntax::AbstractString = 
     //   math at 1.1em.
     // - Tables take the structure keys of `[table]`, and `base-table` sets their text size and column
     //   widths. A table that has no `<slate-table>` element (a table in a list) takes the base paint.
+    // `font-ascdesc()` gives the ascender and the descender of the font in use, from the baseline, as
+    // lengths. `line-edges(L)` gives the text edges of the CSS line box for the line height `L` (see
+    // `base-rhythm`). Call both inside `context`.
+    #let font-ascdesc() = { let m(t, b) = measure(text(top-edge: t, bottom-edge: b, "x")).height; (m("ascender", "baseline"), m("baseline", "descender")) }
+    #let line-edges(L) = { let (A, D) = font-ascdesc().map(x => x / text.size); (top-edge: (A + (L - A - D) / 2) * 1em, bottom-edge: -(D + (L - A - D) / 2) * 1em) }
     #let RHYTHM = state("slate-rhythm", false)
     #let base-rhythm(body) = { RHYTHM.update(true); context {
-      let m(t, b) = measure(text(top-edge: t, bottom-edge: b, "x")).height / text.size
-      let (A, D) = (m("ascender", "baseline"), m("baseline", "descender"))
-      let edges(L) = (top-edge: (A + (L - A - D) / 2) * 1em, bottom-edge: -(D + (L - A - D) / 2) * 1em)
-      set text(..edges(settings.text.line-height))
-      show heading: set text(..edges(HEAD-LH))
-      show raw.where(block: true): set text(..edges(settings.text.line-height / CODE-INLINE))
+      set text(..line-edges(settings.text.line-height))
+      show heading: set text(..line-edges(HEAD-LH))
+      show raw.where(block: true): set text(..line-edges(settings.text.line-height / CODE-INLINE))
       set par(leading: 0em, spacing: settings.text.paragraph-after)
       set block(spacing: 0em)
       // Typst counts the list depth from 0: a top-level item gets "•", as on the live deck.
@@ -830,7 +839,7 @@ function _typst_preamble_slides(title::AbstractString; syntax::AbstractString = 
     // live deck puts no space below such a block at the end of a cell, so the empty block is left out
     // (Typst drops the space below the last block of a container). `cellgap` is the gap between the
     // cells of a slide.
-    #let mdcell(body, tight: false) = context if RHYTHM.get() { pad(x: 16 * u, { body; if not tight { block(height: 0em, above: settings.text.paragraph-after) } }) } else { body }
+    #let mdcell(body, tight: false) = context if RHYTHM.get() { pad(x: $(_MDCELL_PAD_X) * u, { body; if not tight { block(height: 0em, above: settings.text.paragraph-after) } }) } else { body }
     #let cellgap = context if RHYTHM.get() { v(settings.rhythm.cell-gap) }
     // `draw-kind` draws the block `it` of kind `k`. `draw` holds the function of each kind, and `own`
     // the kinds for which the deck template gives the function. Inside `base-rhythm` each kind has its
@@ -884,8 +893,7 @@ function _typst_preamble_slides(title::AbstractString; syntax::AbstractString = 
       let sized(it) = context { [#metadata(id + (page: here().page(), size: text.size / u, lh: pitch())) <slate>]; it }
       place(layout(c => context {
         let (above, below) = if lines {
-          let m(t, b) = measure(text(top-edge: t, bottom-edge: b, "x")).height
-          let (A, D) = (m("ascender", "baseline"), m("baseline", "descender"))
+          let (A, D) = font-ascdesc()
           let (t, b) = (measure(text(bottom-edge: "baseline", "x")).height, measure(text(top-edge: "baseline", "x")).height)
           let half = (pitch() * u - A - D) / 2
           (A + half - t, D + half - b)
@@ -932,11 +940,7 @@ function _typst_preamble_slides(title::AbstractString; syntax::AbstractString = 
     // (`HEAD-LH`). The byline is a paragraph of body text with `text.paragraph-after` below it.
     // `linebox(L, body)` gives `body` the line box of CSS for the line height `L`, as `base-rhythm` does.
     #let SUBLEVEL = state("slate-subtitle-level", 3)
-    #let linebox(L, body) = context {
-      let m(t, b) = measure(text(top-edge: t, bottom-edge: b, "x")).height / text.size
-      let (A, D) = (m("ascender", "baseline"), m("baseline", "descender"))
-      text(top-edge: (A + (L - A - D) / 2) * 1em, bottom-edge: -(D + (L - A - D) / 2) * 1em, body)
-    }
+    #let linebox(L, body) = context text(..line-edges(L), body)
     // A region holds a block as wide as the column, so that its mark has the box of the column. The
     // line box is set outside the region, so that its mark records the line height of its lines.
     #let metablock(title, subtitle, byline, abstract) = align(center, {
@@ -1153,7 +1157,7 @@ function _typst_preamble_slides(title::AbstractString; syntax::AbstractString = 
     #let slidenum = counter("slate-slide")
     #let slide(body, layout: none, title: none, n: none) = {
       if layout != "notes" { slidenum.step() }
-      page(margin: (top: 84 * u, bottom: 72 * u, left: (if layout == "section" { 180 } else { 120 }) * u, right: 120 * u),
+      page(margin: (top: 84 * u, bottom: 72 * u, left: (if layout == "section" { 180 } else { $(_DECK_PAD_X) }) * u, right: $(_DECK_PAD_X) * u),
         foreground: if layout not in ("title", "section", "cover", "notes") {
           place(bottom + right, dx: -44 * u, dy: -30 * u,
             text(size: 20 * u, fill: settings.roles.dim.transparentize(30%), context slidenum.display()))
@@ -1164,7 +1168,7 @@ function _typst_preamble_slides(title::AbstractString; syntax::AbstractString = 
           show heading.where(level: 3): it => if layout == "section" { text(fill: $(p.text).transparentize(40%), it) } else { it }
           if layout == "notes" { text(fill: luma(130))[Notes · slide #n]; v(0.32em) } else if title != none {
             v(12 * u)
-            pad(x: 16 * u, { if layout == "section" { text(size: 1.6em, region("title", title)) } else { region("title", title) }; block(height: 0em) })
+            pad(x: $(_MDCELL_PAD_X) * u, { if layout == "section" { text(size: 1.6em, region("title", title)) } else { region("title", title) }; block(height: 0em) })
           }
           if layout == "center" { center-body(body) } else { body }
         }))

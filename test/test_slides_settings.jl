@@ -143,6 +143,8 @@ include("slides_helpers.jl")
         @test occursin("--deck-strong: var(--strong);", css)    # bold text and headings keep the theme's --strong
         @test occursin("--deck-font: \"Inter\", \"Slate Inter\", sans-serif;", css)   # the font keeps its property name
         @test occursin("--deck-rhythm-cell-gap: calc(18 * var(--u));", css)
+        @test occursin("--deck-fit-figure-floor: $(NS._deck_num(NS._FIT_FIG_FLOOR));", css) &&
+              occursin("--deck-fit-math-floor: $(NS._deck_num(NS._FIT_MATH_FLOOR));", css)   # the fixed floors of the fit
         rules = [strip(r) for r in split(css, '}') if !isempty(strip(r))]
         @test !isempty(rules) && all(r -> startswith(r, ":where("), rules)
 
