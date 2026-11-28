@@ -1045,13 +1045,14 @@ x = 1
             NS._refresh_extensions!(nb)                          # no template declared: nothing to pull
             @test NS.notebook_deck_template(nb) === nothing && k.pulls[] == 0
 
-            # After a run drain the hub holds the hash and the bytes.
-            SEB.provide_deck_template!("#let slide(b) = b"; files)
+            # After a run drain the hub holds the hash and the bytes, and the settings of the template
+            # reach the merged deck settings. The SlateExtensionsBase tests cover a template from files.
+            SEB.provide_deck_template!("#let slide(b) = b"; settings = "[text]\nsize = \"36u\"\n", files)
             NS._refresh_extensions!(nb)
             t = NS.notebook_deck_template(nb)
             @test t.hash == SEB.deck_template().hash
             @test t.source == "#let slide(b) = b" && t.files == files
-            @test k.pulls[] == 1
+            @test k.pulls[] == 1 && NS.notebook_deck_settings(nb).values["text"]["size"].value == 36
 
             # The same hash: the next drain makes no byte transfer.
             NS._refresh_extensions!(nb); NS._refresh_extensions!(nb)
@@ -1063,25 +1064,6 @@ x = 1
             t2 = NS.notebook_deck_template(nb)
             @test t2.hash != t.hash && t2.source == "#let slide(b) = [b]"
             @test k.pulls[] == 2
-
-            # A settings file and a file given as `PkgAsset`s follow edits: the next drain pulls them, and
-            # the merged deck settings change.
-            mktempdir() do dir
-                sf, af = joinpath(dir, "deck.toml"), joinpath(dir, "logo.svg")
-                write(sf, "[text]\nsize = \"36u\"\n"); write(af, "<svg/>")
-                SEB.provide_deck_template!("#let slide(b) = b"; settings = SEB.PkgAsset(sf),
-                                           files = Dict("logo.svg" => SEB.PkgAsset(af)))
-                NS._refresh_extensions!(nb)
-                @test NS.notebook_deck_settings(nb).values["text"]["size"].value == 36
-                write(sf, "[text]\nsize = \"40u\"\n"); write(af, "<svg id=\"b\"/>")
-                for key in ("settings", "files/logo.svg")
-                    e = SEB._DECK_TEMPLATE_FILES[key]
-                    SEB._DECK_TEMPLATE_FILES[key] = (path = e.path, mtime = e.mtime - 10)
-                end
-                NS._refresh_extensions!(nb)
-                @test NS.notebook_deck_settings(nb).values["text"]["size"].value == 40
-                @test NS.notebook_deck_template(nb).files["logo.svg"] == Vector{UInt8}("<svg id=\"b\"/>")
-            end
 
             # A manifest without the field clears the template.
             SEB._DECK_TEMPLATE[] = nothing

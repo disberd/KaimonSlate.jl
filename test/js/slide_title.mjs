@@ -22,17 +22,11 @@ const { _titleOf, _hoistTitle, _restoreTitle } =
   (0, eval)('(function (document) {' + code + '\nreturn { _titleOf, _hoistTitle, _restoreTitle }; })')(doc);
 
 // ── the title rule: the first block, when it is a heading of any depth ──
-ok(_titleOf('# Intro') === 'Intro', 'h1');
-ok(_titleOf('###### Deep\n\ntext') === 'Deep', 'h6 followed by text');
-ok(_titleOf('\n\n## Padded ##\nbody') === 'Padded', 'leading blank lines, closing hashes');
-ok(_titleOf('text first\n## Later') === null, 'a heading after prose is not the title');
-ok(_titleOf('```\n# not a heading\n```') === null, 'a fenced line is not a heading');
-ok(_titleOf('#hashtag') === null, 'no space after the hashes');
-ok(_titleOf(null) === null && _titleOf('') === null, 'no source, no title');
-ok(_titleOf('   ## Indented') === 'Indented', 'up to three leading spaces');
-ok(_titleOf('    ## Code') === null, 'four spaces make a code block');
-ok(_titleOf('# Title##') === 'Title##', 'a closing run needs a space before it');
-ok(_titleOf('# Title ##') === 'Title', 'a spaced closing run is dropped');
+// The slides PDF has its own title rule (`slide_deck`): test_slides_model.jl runs it on the same cases.
+const cases = JSON.parse(readFileSync(join(here, 'slide_title_cases.json'), 'utf8'));
+if (!cases.length) { console.error('slide_title: slide_title_cases.json is empty'); process.exit(2); }
+for (const c of cases) ok(_titleOf(c.in) === c.title, c.rule + ': ' + JSON.stringify(c.in));
+ok(_titleOf(null) === null, 'no source, no title');
 
 // ── hoist and restore ──
 const el = (tag, cls, kids = []) => { const e = new El(tag); if (cls) e.className = cls; kids.forEach(k => e.appendChild(k)); return e; };
