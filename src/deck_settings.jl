@@ -352,7 +352,6 @@ function _deck_css_value(s, v, g, k)
     # "Slate Inter" is the shipped Inter: a machine that has Inter uses its own, with all its weights.
     v isa Vector{String} && return join((_is_inter(n) ? "\"$n\", \"Slate Inter\"" : "\"$n\"" for n in v), ", ") *
                                    (g == "code" ? ", monospace" : ", sans-serif")
-    _deck_choices(g, k) === nothing || return "\"$v\""
     c = _deck_colour(s, v, nothing)
     return c === nothing ? "transparent" : c
 end
@@ -362,8 +361,9 @@ end
 
 The live deck's CSS for the merged settings `s` (the `values` of [`deck_settings`](@ref)): one custom
 property per value, in `:where(…)` rules (specificity zero), so that a package's CSS overrides them.
-Each admonition category that sets a value has one more rule, on its `<slate-admonition>` element:
-it gives the `--deck-admonition-*` properties the values of the category.
+A key whose value is a word of a fixed list (`code.syntax`, `figures.slate-palette`) has no property:
+Julia reads it. Each admonition category that sets a value has one more rule, on its
+`<slate-admonition>` element: it gives the `--deck-admonition-*` properties the values of the category.
 """
 function deck_settings_css(s)
     root, slide = String[], String[]
@@ -371,7 +371,7 @@ function deck_settings_css(s)
         push!(root, "--deck-palette-$k: $v;")
     end
     for g in sort!(collect(keys(s))), k in sort!(collect(keys(s[g])))
-        (g == "palette" || s[g][k] isa AbstractDict) && continue
+        (g == "palette" || s[g][k] isa AbstractDict || _deck_choices(g, k) !== nothing) && continue
         decl = string(_deck_css_name(g, k), ": ", _deck_css_value(s, s[g][k], g, k), ";")
         push!(g == "roles" || (g == "text" && k == "font") ? root : slide, decl)
     end
@@ -436,8 +436,9 @@ end
 The merged settings `s` as an exporter reads them: group → key → value, plain Base types only. A length
 is `(value = 34.0, unit = :u)`, a ratio a `Float64`, a font a `Vector{String}`, a colour a hex string
 (`nothing` for "none"): the roles and every `slate.` name are resolved against the Slate palette
-`palette`. `code.syntax` is "light" or "dark". One more key, `slate_palette`, is the name of the Slate
-palette of the figures (`figures.slate-palette`, else `palette`).
+`palette`. `code.syntax` is "light" or "dark". The group `figures` has no `slate-palette`: the key
+`slate_palette` gives the name of the Slate palette of the figures (`figures.slate-palette`, else
+`palette`).
 """
 function deck_settings_dict(s; palette::AbstractString)
     slate = ReportEngine._resolve_palette(palette)
@@ -454,6 +455,7 @@ function deck_settings_dict(s; palette::AbstractString)
     for (c, d) in cats
         adm[c] = Dict{String,Any}(k => val("admonition", k, v) for (k, v) in d)
     end
+    delete!(out["figures"], "slate-palette")
     out["slate_palette"] = _deck_figure_palette(s, palette)
     return out
 end

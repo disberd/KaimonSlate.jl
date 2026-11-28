@@ -1,6 +1,6 @@
 # ── Block kinds ───────────────────────────────────────────────────────────────────────────────────
 # A block is one top-level element of markdown: a paragraph, a list, a block quote, a table, a code
-# block, an admonition. Each block has one kind of `BLOCK_KINDS`. `_md_blocks` is the one detector:
+# block, an admonition. Each block has one kind of the table below. `_md_blocks` is the one detector:
 # every target (the notebook view, the HTML export, the documents, the slide deck) reads the kind that
 # it finds. It puts each block of a kind in `_WRAPPED_KINDS` into a `<slate-<kind>>` element.
 # CommonMark keeps the element in the HTML, where the deck CSS selects it. cmarker sends it to an
@@ -23,7 +23,6 @@
 # of the title slide (`_REGION_ELEMENTS`): the text of a region is plain text on every target, so an
 # emphasis byline is no caption. Such an element is one part of the kind `prose`.
 
-const BLOCK_KINDS = ("prose", "key-message", "caption", "admonition", "code", "figure", "table")
 const _WRAPPED_KINDS = ("key-message", "caption", "admonition", "figure", "table")
 const _REGION_ELEMENTS = ("subtitle", "byline", "abstract")
 const _SLATE_TAG_RE = Regex("<(/?)slate-(" * join((_WRAPPED_KINDS..., _REGION_ELEMENTS...), "|") * ")(?=[\\s>])")
@@ -96,9 +95,10 @@ _slate_depth(s) = sum(m -> isempty(m[1]) ? 1 : -1, eachmatch(_SLATE_TAG_RE, s); 
 """
     _md_blocks(src; plain = false, caption = nothing, figure = Returns(false)) -> Vector{(kind, text)}
 
-The markdown `src` in parts, in reading order. A part with a kind of `BLOCK_KINDS` is one block:
-`text` is its source, inside its `<slate-<kind>>` element when the kind has one. A part with the kind
-`""` is the text between two blocks (empty lines, the fence lines of a `:::` div, link definitions).
+The markdown `src` in parts, in reading order. A part with a block kind (the table at the top of
+this file) is one block: `text` is its source, inside its `<slate-<kind>>` element when the kind has
+one. A part with the kind `""` is the text between two blocks (empty lines, the fence lines of a
+`:::` div, link definitions).
 The parts joined with a line feed are the markdown with the block kinds marked (`_md_kinds`).
 
 - `plain`: write the body of an admonition as plain CommonMark, for a reader with no admonition rule
@@ -198,7 +198,7 @@ const _FOOTNOTE_DEF_RE = r"^ {0,3}\[\^([^\]\s]+)\]:"
     _md_split(src) -> Vector{(kind, text)}
 
 The blocks of the markdown `src`, in reading order, for a reader that draws each block alone (the
-slides PDF makes one `cmarker.render` call for each block). `kind` is one of `BLOCK_KINDS`. `text`
+slides PDF makes one `cmarker.render` call for each block). `kind` is its block kind. `text`
 is the source of the block and the definitions that the block needs:
 
 - Each link reference definition of `src` goes after every block. A block that does not use a

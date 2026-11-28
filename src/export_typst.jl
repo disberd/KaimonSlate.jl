@@ -854,12 +854,12 @@ function _typst_preamble_slides(title::AbstractString; syntax::AbstractString = 
     // each region (`region`) of a slide writes records under the label `<slate>`; without it they
     // draw their body and nothing else. All lengths of a record are in `u`, from the top left corner
     // of the page.
-    // - `(kind: "block", frag, cell, i, block, page, x, y, w, h, nw, ah, size, lh)`: block `i` of the cell
+    // - `(kind: "block", frag, cell, i, block, page, x, y, w, h, ah, size, lh)`: block `i` of the cell
     //   fragment `frag` ("s<slide>f<fragment>") of cell `cell`, of block kind `block`. `x`, `y` and `w` are the left
-    //   edge, the top and the width of its column, `h` its height and `nw` the width of its content.
+    //   edge, the top and the width of its column, and `h` its height.
     //   `ah` is the height of its container, when that has one. `size` is the text size at its place,
     //   `lh` the line pitch `P` at its place (see below).
-    // - `(kind: "region", name, page, x, y, w, h, nw, ah, size, lh)`: the same for a region.
+    // - `(kind: "region", name, page, x, y, w, h, ah, size, lh)`: the same for a region.
     // - `(kind: "text", size, lh, page, …)`: the text size and the line pitch of a paragraph, a heading,
     //   a list or a code block inside a block or a region, with the `frag` and `i` of the block or the
     //   `name` of the region. The first one of a block is the text size and the line pitch of the block.
@@ -892,7 +892,7 @@ function _typst_preamble_slides(title::AbstractString; syntax::AbstractString = 
         } else { (0 * u, 0 * u) }
         let sz = measure(width: c.width, body)
         let p = here-u()
-        [#metadata(rec + p + (y: p.y - above / u, w: c.width / u, h: (sz.height + above + below) / u, nw: sz.width / u,
+        [#metadata(rec + p + (y: p.y - above / u, w: c.width / u, h: (sz.height + above + below) / u,
           ah: if c.height < 100 * SLIDE_H { c.height / u }, size: text.size / u, lh: pitch())) <slate>]
       }))
       show par: sized
@@ -2466,7 +2466,6 @@ function _title_cell(src)
     end
     return (; title, subtitle, byline, sublevel, marked = join(marked, "\n"), rest = String(strip(join(rest, "\n"))))
 end
-_parse_title_cell(src) = (t = _title_cell(src); (t.title, t.subtitle, t.byline))
 
 # `report_frontmatter` adds `rolecell`, the id of the `title` cell ("" with none), and `rest`, the
 # markdown of that cell that is no region. `untitled` is the title when no cell gives one: the title of
@@ -3259,7 +3258,8 @@ rhythm, the CSS line height times the text size.
   "title", "subtitle", "byline" or "abstract".
 - `blocks`: each block of the body, in reading order, as
   `(kind, cell, frag, index, row, column, path, src, page, box, size, lineheight, cols, rows)`.
-  - `kind`: one of `ReportRender.BLOCK_KINDS`.
+  - `kind`: its block kind: "prose", "key-message", "caption", "admonition", "code", "figure" or
+    "table".
   - `cell`, `row`, `column`: the cell, the row and the `column=` value of its fragment, as in `frags`.
   - `frag`: the index of its fragment in `frags`; 0 for a block of the `title` cell.
   - `index`: its number in the fragment, in reading order. A container (a `::: column` or a grid
