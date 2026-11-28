@@ -1,0 +1,833 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Deck templates for KaimonSlate</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"></script>
+<style>
+/* Theme. Every colour is a light-dark() pair: one source for both themes. */
+:root{color-scheme:light dark;
+  --bg:light-dark(#ffffff,#16181d); --fg:light-dark(#1d2329,#e2e6ea); --muted:light-dark(#5a6570,#9aa6b1);
+  --border:light-dark(#d0d7de,#343c46); --surface:light-dark(#f2f4f7,#1f242b); --zebra:light-dark(#f7f9fb,#1a1e24);
+  --accent:light-dark(#2b63b0,#79aef0);
+  --ok:light-dark(#1a7f37,#57c27a); --warn:light-dark(#a86400,#e0a640); --bad:light-dark(#c62828,#ff6b6b);
+  --inf:light-dark(#fff1c2,#4a3a10); --inff:light-dark(#7a5200,#ffd77a);
+  --c1:light-dark(#2b63b0,#6ea8ff); --c2:light-dark(#d1495b,#ff6b81); --c3:light-dark(#00798c,#2ec4d6);
+  --c4:light-dark(#d48a00,#ffc048); --c5:light-dark(#6a4c93,#b39ddb); --c6:light-dark(#3a9d5d,#66d18f);
+  --tocw:300px; --mainw:920px}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box}
+html{background:var(--bg);color:var(--fg);scroll-padding-top:16px}
+body{margin:0;font:15px/1.58 "DejaVu Sans",system-ui,"Segoe UI",Verdana,sans-serif}
+main{max-width:var(--mainw);margin:0 auto;padding:28px 32px 96px;transition:margin-left .2s}
+h1{font-size:1.75em;line-height:1.25;border-bottom:2px solid var(--accent);padding-bottom:.3em;margin:.4em 0 .2em}
+.meta{color:var(--muted);font-size:.9em;margin:0 0 1.6em}
+h2{font-size:1.35em;margin-top:2.2em;border-bottom:1px solid var(--border);padding-bottom:.2em}
+h3{font-size:1.12em;margin-top:1.7em}
+h4{font-size:1em;margin-top:1.4em}
+.num{color:var(--muted);margin-right:.45em;font-variant-numeric:tabular-nums}
+a{color:var(--accent)}
+code{font-family:"DejaVu Sans Mono",ui-monospace,Menlo,Consolas,monospace;font-size:.88em;background:var(--surface);padding:.05em .3em;border-radius:3px}
+pre{background:var(--surface);padding:12px 14px;border-radius:6px;overflow-x:auto;line-height:1.45}
+pre code{padding:0;background:none}
+table{border-collapse:collapse;margin:12px 0 18px;font-size:.9em;display:block;overflow-x:auto;max-width:100%}
+th,td{border:1px solid var(--border);padding:5px 9px;vertical-align:top;text-align:left}
+th{background:var(--surface);font-weight:600}
+tbody tr:nth-child(even){background:var(--zebra)}
+td.r,th.r{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+figure{margin:20px 0 26px}
+figure>svg,figure>img{max-width:100%;height:auto;display:block;margin:0 auto}
+figcaption{color:var(--muted);font-size:.9em;margin-top:6px}
+figcaption .fignum{color:var(--fg);font-weight:600}
+figure>svg text{fill:var(--fg)}
+.plot{width:100%;height:420px}
+/* Plotly paints the active and hovered menu button #F4FAFF with no layout key; give it a theme colour. */
+.js-plotly-plot .updatemenu-item-rect[style*="244, 250, 255"]{fill:light-dark(#f4faff,#2c3a4d)!important}
+.callout{border:1px solid var(--border);border-left:4px solid var(--accent);background:var(--surface);padding:.7rem 1rem;border-radius:4px;margin:1rem 0}
+.callout.ok{border-left-color:var(--ok)} .callout.warn{border-left-color:var(--warn)} .callout.bad{border-left-color:var(--bad)}
+.callout>:first-child{margin-top:0} .callout>:last-child{margin-bottom:0}
+.eq{display:flex;align-items:center;gap:1rem;background:var(--surface);border-left:3px solid var(--accent);padding:.4rem 1rem;margin:1rem 0;overflow-x:auto}
+.eq>.body{flex:1}
+.eq>.eqnum{color:var(--muted);white-space:nowrap}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:.7rem;margin:1rem 0}
+.kpi{border:1px solid var(--border);border-radius:6px;padding:.6rem .8rem;background:var(--surface);font-size:.9em}
+.kpi b{display:block;font-size:1.35em;margin-bottom:.1em}
+.inf{background:var(--inf);color:var(--inff);font-family:"DejaVu Sans Mono",monospace;font-size:.8em;padding:.05em .35em;border-radius:3px;white-space:nowrap;font-weight:bold}
+.good{color:var(--ok);font-weight:600} .bad{color:var(--bad);font-weight:600} .mid{color:var(--warn);font-weight:600}
+details{margin:.8rem 0;border:1px solid var(--border);border-radius:4px;padding:.4rem .8rem}
+summary{cursor:pointer;color:var(--accent);font-weight:500}
+.refs li{margin:.35rem 0}
+.small{font-size:.86em;color:var(--muted)}
+/* highlight.js tokens, from the theme colours */
+.hljs-keyword,.hljs-built_in,.hljs-literal{color:var(--c5)}
+.hljs-string,.hljs-regexp{color:var(--c6)}
+.hljs-number,.hljs-symbol{color:var(--c4)}
+.hljs-comment,.hljs-meta{color:var(--muted);font-style:italic}
+.hljs-title,.hljs-function .hljs-title,.hljs-type{color:var(--c1)}
+.hljs-variable,.hljs-attr,.hljs-params{color:var(--c3)}
+/* Floating table of contents */
+.fab{position:fixed;top:10px;z-index:30;font:inherit;font-size:13px;padding:.3rem .6rem;border:1px solid var(--border);background:var(--surface);color:var(--fg);border-radius:5px;cursor:pointer}
+#toc-btn{left:10px} #theme-btn{right:10px}
+#toc{position:fixed;top:0;left:0;bottom:0;width:var(--tocw);max-width:85vw;z-index:20;overflow-y:auto;background:var(--surface);border-right:1px solid var(--border);padding:52px 10px 40px 8px;font-size:13.5px;transform:translateX(-100%);transition:transform .2s}
+body.toc-open #toc{transform:none}
+#toc ul{list-style:none;margin:0;padding:0}
+#toc ul ul{padding-left:14px}
+#toc li>ul{display:none}
+#toc li.open>ul{display:block}
+#toc .row{display:flex;align-items:flex-start}
+#toc .tw{flex:0 0 18px;border:0;background:none;color:var(--muted);cursor:pointer;padding:3px 0 0;font-size:11px;line-height:1.4}
+#toc .tw.leaf{visibility:hidden}
+#toc a{flex:1;display:block;color:var(--fg);text-decoration:none;padding:2px 6px;border-radius:3px;border-left:2px solid transparent}
+#toc a:hover{background:var(--zebra)}
+#toc a.path{font-weight:600}
+#toc a.active{color:var(--accent);border-left-color:var(--accent);background:var(--bg)}
+#toc .num{margin-right:.35em}
+@media (min-width:1100px){body.toc-open main{margin-left:max(calc(var(--tocw) + 20px),calc((100vw - var(--mainw))/2))}}
+@media (max-width:1099px){body.toc-open #toc{box-shadow:0 0 24px rgba(0,0,0,.25)} main{padding:52px 18px 80px}}
+@media print{
+  #toc,.fab{display:none!important}
+  main{max-width:none;margin:0!important;padding:0}
+  body{font-size:10.5pt}
+  figure,table,.eq,.callout,.kpis,pre{break-inside:avoid}
+  h2,h3,h4{break-after:avoid}
+  table{display:table}
+  a{color:inherit}
+}
+</style>
+<script>
+// Report runtime: theme toggle, Plotly figures, numbering, cross-references, collapsible ToC.
+(() => {
+  const PLOTLY = "https://cdn.plot.ly/plotly-2.35.2.min.js";
+  const HLJS = "https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js";
+  const HLJS_JULIA = "https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/languages/julia.min.js";
+  const WIDE = 1100;
+  const root = document.documentElement;
+  const tocKey = "report-toc:" + location.pathname;
+
+  const scripts = {};
+  const load = src => scripts[src] ??= new Promise((ok, fail) => {
+    const s = document.createElement("script");
+    s.src = src; s.onload = ok; s.onerror = () => fail(new Error("load failed: " + src));
+    document.head.append(s);
+  });
+
+  // Theme: auto (follows the OS), light, dark. The choice is kept across pages.
+  const themes = ["auto", "light", "dark"];
+  let theme = localStorage.getItem("report-theme") || "auto";
+  const setTheme = t => {
+    theme = t;
+    if (t === "auto") root.removeAttribute("data-theme"); else root.dataset.theme = t;
+    localStorage.setItem("report-theme", t);
+    const b = document.getElementById("theme-btn");
+    if (b) b.textContent = { auto: "◐ Auto", light: "☀ Light", dark: "☾ Dark" }[t];
+    restylePlots();
+  };
+  setTheme(theme);
+
+  // Plotly figures. Inline scripts call plot(); Plotly loads only if a page uses it.
+  const figs = [];
+  window.plot = (id, data, layout = {}, config = {}) => figs.push({ id, data, layout, config });
+  // light-dark() stays unresolved in custom properties: resolve each colour through a probe element.
+  const color = name => {
+    const p = document.createElement("span");
+    p.style.color = `var(--${name})`;
+    document.body.append(p);
+    const c = getComputedStyle(p).color;
+    p.remove();
+    return c;
+  };
+  // ponytail: themes only cartesian axes and updatemenus; add polar/geo/scene keys when a report uses them.
+  // A figure with config {white: true} keeps light-theme colours on a white background in both themes.
+  function themeUpdate(div) {
+    const white = figs.find(f => f.id === div.id)?.config.white;
+    if (white && root.dataset.theme !== "light") {
+      const theme = root.dataset.theme;
+      root.dataset.theme = "light";
+      try { return themeUpdate(div); }
+      finally { if (theme) root.dataset.theme = theme; else root.removeAttribute("data-theme"); }
+    }
+    const fg = color("fg"), grid = color("border"), bg = white ? "#fff" : "rgba(0,0,0,0)";
+    const u = { "font.color": fg, paper_bgcolor: bg, plot_bgcolor: bg,
+      colorway: [1, 2, 3, 4, 5, 6].map(i => color("c" + i)),
+      "modebar.bgcolor": "rgba(0,0,0,0)", "modebar.color": color("muted"), "modebar.activecolor": color("accent") };
+    for (const k of Object.keys(div._fullLayout || {}))
+      if (/^[xy]axis\d*$/.test(k)) Object.assign(u, { [k + ".gridcolor"]: grid, [k + ".zerolinecolor"]: grid, [k + ".linecolor"]: grid });
+    // Opaque menus: an open drop-down lies over the data.
+    (div._fullLayout?.updatemenus || []).forEach((_, i) => Object.assign(u, {
+      [`updatemenus[${i}].bgcolor`]: color("surface"), [`updatemenus[${i}].bordercolor`]: grid, [`updatemenus[${i}].font.color`]: fg }));
+    return u;
+  }
+  function restylePlots() {
+    if (!window.Plotly) return;
+    for (const f of figs) {
+      const div = document.getElementById(f.id);
+      if (div && div._fullLayout) Plotly.relayout(div, themeUpdate(div));
+    }
+  }
+  matchMedia("(prefers-color-scheme: dark)").addEventListener("change", restylePlots);
+  // Copy button: a PNG on the clipboard with light-theme colours and a transparent background (white for {white: true}).
+  // The clipboard API exists only in a secure context (https, http://localhost); elsewhere the button is hidden.
+  const canCopy = !!(navigator.clipboard?.write && window.ClipboardItem);
+  function lightPng(gd) {
+    const theme = root.dataset.theme;
+    root.dataset.theme = "light";
+    const u = themeUpdate(gd);
+    if (theme) root.dataset.theme = theme; else root.removeAttribute("data-theme");
+    const layout = JSON.parse(JSON.stringify(gd.layout));
+    for (const [key, v] of Object.entries(u)) {
+      const ks = key.split(/[.[\]]+/).filter(Boolean);
+      let o = layout;
+      ks.slice(0, -1).forEach((k, i) => o = o[k] ??= /^\d+$/.test(ks[i + 1]) ? [] : {});
+      o[ks.at(-1)] = v;
+    }
+    const { width, height } = gd._fullLayout;
+    return Plotly.toImage({ data: gd.data, layout }, { format: "png", scale: 2, width, height })
+      .then(url => fetch(url)).then(r => r.blob());
+  }
+  const copyButton = {
+    name: "copy-image", title: "Copy image to clipboard",
+    icon: { width: 24, height: 24, transform: "matrix(1 0 0 1 0 0)",
+      path: "M16 1H4c-1.1 0-2 .9-2 2v14h2V3h12V1zm3 4H8c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h11c1.1 0 2-.9 2-2V7c0-1.1-.9-2-2-2zm0 16H8V7h11v14z" },
+    click: (gd, ev) => {
+      const btn = ev.target.closest(".modebar-btn");
+      const say = msg => { btn.dataset.title = msg; setTimeout(() => btn.dataset.title = copyButton.title, 1500); };
+      // A ClipboardItem with a promise keeps the click gesture valid while the PNG renders.
+      navigator.clipboard.write([new ClipboardItem({ "image/png": lightPng(gd) })])
+        .then(() => say("Copied"), e => { console.error(e); say("Copy failed"); });
+    },
+  };
+  async function renderPlots() {
+    if (!figs.length) return;
+    await load(PLOTLY);
+    for (const f of figs) {
+      const div = document.getElementById(f.id);
+      const { white, ...config } = f.config;
+      await Plotly.newPlot(div, f.data, f.layout, { responsive: true, displaylogo: false, ...config,
+        modeBarButtonsToAdd: [...(canCopy ? [copyButton] : []), ...(config.modeBarButtonsToAdd || [])] });
+      await Plotly.relayout(div, themeUpdate(div));
+    }
+  }
+
+  async function highlight() {
+    if (!document.querySelector("pre code")) return;
+    await load(HLJS);
+    await load(HLJS_JULIA);
+    hljs.highlightAll();
+  }
+
+  const slug = s => s.toLowerCase().replace(/[^\w]+/g, "-").replace(/^-|-$/g, "") || "s";
+
+  // Numbering: h2-h4, figures, equations. A heading with class "nonum" and its sub-headings stay unnumbered.
+  // Cross-references: <a href="#id"></a> with empty text gets "Section 2.1", "Figure 3" or "Eq. (4)".
+  function number(main) {
+    const used = new Set([...document.querySelectorAll("[id]")].map(e => e.id));
+    const label = {};
+    const cnt = [0, 0, 0];
+    let skip = 9;
+    for (const h of main.querySelectorAll("h2,h3,h4")) {
+      if (!h.id) { let id = slug(h.textContent), n = id, i = 2; while (used.has(n)) n = `${id}-${i++}`; h.id = n; used.add(n); }
+      const lvl = +h.tagName[1] - 2;
+      if (lvl > skip) continue;
+      skip = h.classList.contains("nonum") ? lvl : 9;
+      if (skip === lvl) continue;
+      cnt[lvl]++; cnt.fill(0, lvl + 1);
+      const num = cnt.slice(0, lvl + 1).join(".");
+      h.insertAdjacentHTML("afterbegin", `<span class="num">${num}</span>`);
+      label[h.id] = "Section " + num;
+    }
+    main.querySelectorAll("figure").forEach((f, i) => {
+      const cap = f.querySelector("figcaption");
+      if (cap) cap.insertAdjacentHTML("afterbegin", `<span class="fignum">Figure ${i + 1}.</span> `);
+      if (f.id) label[f.id] = "Figure " + (i + 1);
+    });
+    main.querySelectorAll(".eq").forEach((e, i) => {
+      e.insertAdjacentHTML("beforeend", `<span class="eqnum">(${i + 1})</span>`);
+      if (e.id) label[e.id] = `Eq. (${i + 1})`;
+    });
+    for (const a of main.querySelectorAll('a[href^="#"]'))
+      if (!a.textContent.trim()) a.textContent = label[a.getAttribute("href").slice(1)] ?? "??";
+  }
+
+  // ToC tree from h2-h4. Branches start closed. The scrollspy opens the branches on the path
+  // to the current heading; a twisty click is a manual choice that the scrollspy never overrides.
+  function buildToc(main) {
+    const heads = [...main.querySelectorAll("h2,h3,h4")].filter(h => !h.classList.contains("notoc"));
+    const nav = document.getElementById("toc");
+    const top = document.createElement("ul");
+    nav.append(top);
+    const stack = [{ lvl: 1, ul: top, li: null }];
+    const items = new Map(); // heading -> {li, a, parents}
+    for (const h of heads) {
+      const lvl = +h.tagName[1];
+      while (stack.at(-1).lvl >= lvl) stack.pop();
+      let parent = stack.at(-1);
+      if (!parent.ul) { parent.ul = document.createElement("ul"); parent.li.append(parent.ul); }
+      const li = document.createElement("li");
+      const row = document.createElement("div"); row.className = "row";
+      const tw = document.createElement("button"); tw.className = "tw leaf"; tw.textContent = "▸"; tw.tabIndex = -1;
+      const a = document.createElement("a"); a.href = "#" + h.id;
+      const clone = h.cloneNode(true); clone.querySelectorAll("[id]").forEach(e => e.removeAttribute("id"));
+      a.innerHTML = clone.innerHTML;
+      row.append(tw, a); li.append(row); parent.ul.append(li);
+      const parents = stack.slice(1).map(s => s.li);
+      items.set(h, { li, a, parents });
+      stack.push({ lvl, ul: null, li });
+    }
+    const manual = new Map(); // li -> bool
+    for (const { li } of items.values()) {
+      if (!li.querySelector("ul")) continue;
+      const tw = li.querySelector(".tw");
+      tw.classList.remove("leaf"); tw.tabIndex = 0;
+      tw.onclick = () => { manual.set(li, !li.classList.contains("open")); sync(); };
+    }
+    let current = null;
+    function sync() {
+      const path = new Set(current ? items.get(current).parents : []);
+      for (const { li, a } of items.values()) {
+        const open = manual.has(li) ? manual.get(li) : path.has(li);
+        li.classList.toggle("open", open);
+        if (li.querySelector("ul")) li.querySelector(".tw").textContent = open ? "▾" : "▸";
+        a.classList.toggle("path", path.has(li));
+        a.classList.toggle("active", current != null && items.get(current).li === li);
+      }
+      const act = current && items.get(current).a;
+      if (act && act.offsetParent) {
+        const r = act.getBoundingClientRect(), n = nav.getBoundingClientRect();
+        if (r.top < n.top + 40 || r.bottom > n.bottom - 20) nav.scrollTop += r.top - n.top - n.height / 3;
+      }
+    }
+    function spy() {
+      let cur = heads[0] ?? null;
+      for (const h of heads) { if (h.getBoundingClientRect().top <= 90) cur = h; else break; }
+      if (cur !== current) { current = cur; sync(); }
+    }
+    let queued = false;
+    addEventListener("scroll", () => { if (!queued) { queued = true; requestAnimationFrame(() => { queued = false; spy(); }); } }, { passive: true });
+    nav.addEventListener("click", e => { if (e.target.closest("a") && innerWidth < WIDE) setToc(false, false); });
+    spy();
+  }
+
+  function setToc(open, remember = true) {
+    document.body.classList.toggle("toc-open", open);
+    const b = document.getElementById("toc-btn");
+    b.setAttribute("aria-expanded", open);
+    b.textContent = open ? "✕ Contents" : "☰ Contents";
+    if (remember) localStorage.setItem(tocKey, open ? "open" : "closed");
+    setTimeout(() => window.Plotly && figs.forEach(f => Plotly.Plots.resize(f.id)), 250);
+  }
+
+  document.addEventListener("DOMContentLoaded", () => {
+    const main = document.querySelector("main");
+    document.body.insertAdjacentHTML("afterbegin",
+      '<button class="fab" id="toc-btn" aria-controls="toc"></button><button class="fab" id="theme-btn" title="Theme"></button><nav id="toc" aria-label="Contents"></nav>');
+    document.getElementById("theme-btn").onclick = () => setTheme(themes[(themes.indexOf(theme) + 1) % 3]);
+    document.getElementById("toc-btn").onclick = () => setToc(!document.body.classList.contains("toc-open"));
+    setTheme(theme);
+    if (window.renderMathInElement)
+      renderMathInElement(main, { delimiters: [{ left: "$$", right: "$$", display: true }, { left: "\\(", right: "\\)", display: false }, { left: "\\[", right: "\\]", display: true }],
+        ignoredTags: ["script", "noscript", "style", "textarea", "pre", "code"], throwOnError: false });
+    number(main);
+    buildToc(main);
+    // Narrow screens always start closed; wide screens restore the last choice (default open).
+    setToc(innerWidth >= WIDE && localStorage.getItem(tocKey) !== "closed", false);
+    if (location.hash) document.getElementById(decodeURIComponent(location.hash.slice(1)))?.scrollIntoView();
+    Promise.all([renderPlots(), highlight()]).catch(e => console.error(e));
+  });
+})();
+</script>
+</head>
+<body>
+<main>
+<h1>Deck templates for KaimonSlate: one look on the live deck, the PDF and PowerPoint, now built</h1>
+<p class="meta">2026-11-28 · against KaimonSlate <code>main</code> at <code>3626af09</code> · the interface as built, in one draft PR of 11 commits</p>
+
+<p>Hi,</p>
+<p>I make work presentations with KaimonSlate decks. They must use my company's template on the live
+deck, in the slides PDF and in a PowerPoint (PPTX) file. For that I built an interface between Slate and a
+<em>deck template</em>: a package that gives every deck the same look on every target.</p>
+<p>The interface is built and tested. It is one draft PR of 11 commits. Each commit has its own tests, docs
+and changelog entry, so you can review it commit by commit, or I can split it along the commit lines. This
+page shows each part as the code stands. Each part has a short <b>Today</b> (<code>main</code>) and a
+<b>Built</b> (the PR) where both exist. Every snippet is a fragment.</p>
+
+<div class="kpis">
+  <div class="kpi"><b>11 commits</b>each one passes the tests that exist at that commit</div>
+  <div class="kpi"><b>74 files</b>8,049 lines added and 755 removed against <code>main</code>, with tests and docs</div>
+  <div class="kpi"><b>2 to 9</b>places that one change of the look touched in the company deck, before settings</div>
+</div>
+
+<h2>What a package cannot do today</h2>
+<ul>
+  <li>Change the slides PDF. The Typst preamble is one fixed string, and the PDF ignores <code>layout=</code>.</li>
+  <li>Set a value once. Each size is typed in the deck CSS and again in the Typst preamble, in
+    <code>px</code>, <code>pt</code> or <code>mm</code>. When I moved the company deck to its template, one change of the look
+    touched 2 to 9 places.</li>
+  <li>Get the same fit on both targets. The text floor is 0.62 live and 0.5 in the PDF. The figure cap
+    is 760 u live, and in the PDF a figure is 62 % of the body height.</li>
+  <li>Get a caption or an admonition right in the PDF. A template must find a caption by tricks on the
+    markup, and an admonition prints as a plain blockquote.</li>
+  <li>Give the PDF a picture of a figure that it draws as HTML, for example a Plotly-based package. The
+    PDF gets a screen capture from an open tab, and nothing when no tab answers.</li>
+  <li>Add an export format of the slide deck, such as PPTX, with the boxes and sizes of the PDF.</li>
+</ul>
+
+<h2 id="sec-interface">The interface</h2>
+<p>The interface has ten parts. In this page, <code>u</code> is the slide unit: 1/1920 of the slide width at
+16:9, as <code>--u</code> live. The last section lists the commits.</p>
+
+<h3 id="sec-model">Slide model</h3>
+<p class="small">Status: <span class="good">built</span>, commit 1.</p>
+<p>A hub-internal <code>slide_deck(nb)</code> gives each slide its layout tag, title, cell fragments,
+side-by-side rows, transition and notes. The live deck and the Typst export read the same model, so the
+PDF honours <code>layout=</code> and <code>::: columns</code> as the live deck does.</p>
+
+<h4>Typst source of the slides export (<code>doc.typ</code>)</h4>
+<p><b>Today.</b> Each slide is a <code>#slide</code> with no layout. The export removes the
+<code>:::</code> lines, so columns stack:</p>
+<pre><code class="language-plaintext">#slide[
+  // every fragment of the slide, one below the other
+]</code></pre>
+<p><b>Built.</b> The slide carries its layout tag and its title, and each row of the model is one
+<code>slidecols</code> call:</p>
+<pre><code class="language-plaintext">#slide(layout: "section", title: heading(level: 2, cmarker.render(read("s4title.md"), …)))[
+  #slidecols((none, none,),
+    [ /* column 1 */ ],
+    [ /* column 2 */ ])
+]</code></pre>
+
+<h3 id="sec-hook">Deck-template hook</h3>
+<p class="small">Status: <span class="good">built</span>, commit 2, in SlateExtensionsBase (SEB) 0.11.4 and the hub.</p>
+<p>A package declares its template in <code>__init__</code>. The hub writes the files into the Typst
+project, adds the template source after the base preamble, and passes <code>--root</code> and
+<code>--font-path</code>. A <code>#let</code> in the template shadows the base one, so a template can draw
+each layout its own way. The manifest carries a hash, and the hub asks the worker for the bytes only when
+the hash changes. When the source is a <code>PkgAsset</code>, the hub reads the file again when it
+changes, so an edit shows in the next export with no run.</p>
+
+<h4>SEB call, in the template package</h4>
+<p><b>Today.</b> SEB 0.11.3 has no such call. A package can add CSS through
+<code>provide_frontend!</code>, but nothing reaches the PDF.</p>
+<p><b>Built.</b> The package of the company template:</p>
+<pre><code class="language-julia">function __init__()
+    files = Dict("corp/" * f =&gt; read(joinpath(TYPST, "assets", f))
+                 for f in readdir(joinpath(TYPST, "assets")))
+    provide_deck_template!(PkgAsset(joinpath(TYPST, "corp.typ"));
+                           settings = PkgAsset(joinpath(TYPST, "corp-settings.toml")),
+                           body_width = 1818,
+                           files)
+end</code></pre>
+<p>A file name is a relative POSIX path. A name that is absolute or has a <code>..</code> segment throws, and
+the export refuses the name of a file that Slate writes (<code>doc.typ</code>, <code>media.json</code>,
+<code>code-dark.tmTheme</code>). The base template keeps <code>base-slide</code> and <code>base-fit</code>
+callable, so a template can change one layout and send the others to the base.</p>
+
+<h3 id="sec-settings">Deck settings and Inter</h3>
+<p class="small">Status: <span class="good">built</span>, commits 4 and 5.</p>
+<p>Slate ships its base settings as a TOML file, <code>src/assets/deck-settings.toml</code>. A deck
+template gives a partial file, and the notebook setting <code>decksettings</code> gives a second. Slate
+merges the three layers key by key. A length is in <code>u</code> or <code>em</code> only, and Slate checks
+keys and units once, in Julia. A bad value gives a warning in the setting and in the export dialog, and the
+value of the layer below stays. The settings hold the content values: text, rhythm, colour roles, the paint
+of each block kind, tables, code, figures, the fit and the grid. Layout geometry stays in the template.</p>
+<p>A colour role of the base points to a <code>slate.</code> name, so the base deck follows the Slate
+palette. A template that gives its own roles has fixed colours. Its key
+<code>figures.slate-palette</code> names the Slate palette of the figures, so a chart stays light on a light
+slide.</p>
+
+<h4>Settings files</h4>
+<p><b>Built.</b> Part of the base file:</p>
+<pre><code class="language-ini">[text]
+font = ["Inter"]
+size = "34u"
+line-height = 1.45
+paragraph-after = "0.55em"
+
+[caption]
+size = "0.8em"
+color = "dim"
+
+[roles]
+fg = "slate.text"
+dim = "slate.dim"
+accent = "slate.accent"
+surface = "slate.bg"
+
+[fit]
+text-floor = 0.62
+figure-cap = 0.7</code></pre>
+<p>The file of a company template sets only what differs:</p>
+<pre><code class="language-ini">[text]
+size = "36u"
+line-height = 1.3
+
+[roles]
+fg = "#000000"
+accent = "#1f4e79"
+
+[figures]
+slate-palette = "daylight"</code></pre>
+
+<h4><code>notebook.css</code>, deck section</h4>
+<p><b>Today.</b> The values are literals:</p>
+<pre><code class="language-css">.slide-body { /* … */ font-size: calc(var(--u) * 34 * var(--shrink)); line-height: 1.45; }
+.deck-slide .md p { margin: 0 0 .55em; }</code></pre>
+<p><b>Built.</b> The hub writes the merged values as custom properties, in <code>:where(…)</code> rules, so
+a rule of a package wins. The base CSS reads them. A <code>u</code> length becomes
+<code>calc(n * var(--u))</code>:</p>
+<pre><code class="language-css">/* written by the hub: deck_settings_css */
+:where(.deck, .pp-frame, .deck-sheet, .deck-print) { --deck-fg: …; --deck-font: "Inter", "Slate Inter", sans-serif; }
+:where(.deck-slide) { --deck-text-size: calc(36 * var(--u)); --deck-text-line-height: 1.3;
+                      --deck-text-paragraph-after: 0.55em; /* … */ }
+
+/* notebook.css */
+.deck-slide { font-size: calc(var(--deck-text-size) * var(--shrink)); line-height: var(--deck-text-line-height);
+              font-family: var(--deck-font); }</code></pre>
+
+<h4>Typst slides preamble (<code>export_typst.jl</code>)</h4>
+<p><b>Today.</b> The values are literals in a Julia string:</p>
+<pre><code class="language-plaintext">#set text(font: "New Computer Modern", size: 19pt, fill: …)
+#set par(justify: false, leading: 0.7em, spacing: 1.1em)</code></pre>
+<p><b>Built.</b> Julia writes <code>deck-settings.typ</code> with real Typst lengths and colours, and the
+preamble imports it. Typst parses no units:</p>
+<pre><code class="language-plaintext">// deck-settings.typ, written by the hub
+#let SLIDE_W = …
+#let SLIDE_H = …
+#let u = SLIDE_W / 1920
+#let settings = (
+  "text": ("font": ("Inter",), "size": 36 * u, "line-height": 1.3, "paragraph-after": 0.55em, …),
+  "caption": ("size": 0.8em, "color": rgb("#…")),
+  "fit": ("text-floor": 0.62, "figure-cap": 0.7),
+  …
+)</code></pre>
+<pre><code class="language-plaintext">// base preamble
+#import "deck-settings.typ": SLIDE_W, SLIDE_H, u, settings</code></pre>
+<p>Commit 5 then draws the base PDF with the line rhythm of the live deck: CSS line boxes, the settings
+spacing, the body padding of 84, 120 and 72 u, and the slide number at the bottom right. The base
+<code>slide</code> draws its body in <code>base-rhythm(body)</code>, and a template with its own pages can
+call it.</p>
+
+<h4>Inter</h4>
+<p>The base font on both decks is Inter 4.1, under the SIL Open Font License. Slate ships four TTF files
+(1.7 MB in total) with their licence. A font list of the settings can name Inter, and the export copies the
+files into <code>fonts/</code> of the Typst project. The live CSS adds the family
+<code>"Slate Inter"</code>, so a machine that has Inter uses its own copy.</p>
+
+<h3 id="sec-kinds">Block kinds</h3>
+<p class="small">Status: <span class="good">built</span>, commit 6.</p>
+<p>Slate finds the kind of each markdown block in one place, on the CommonMark tree, and writes it into the
+markdown as an element. Five kinds have an element: key message (a blockquote), caption (a paragraph that
+is all emphasis, and each block of a cell with the <code>caption</code> tag), admonition, figure and
+table. CommonMark.jl passes the element to the live HTML, where CSS selects it. cmarker passes it through
+<code>html:</code> to a Typst draw function. A deck template can replace <code>draw.&lt;key&gt;</code> to
+change the paint of one kind, and Slate warns about a key that is no kind. Outside a slide an element
+makes no box.</p>
+
+<h4>Markdown after the Julia rewrite</h4>
+<p><b>Today.</b> On the PDF path, <code>_admonitions_to_quotes</code> turns an admonition into a
+blockquote, and a caption has no mark. <b>Built.</b> The detector rewrites this source:</p>
+<pre><code class="language-markdown">*Source: annual report, 2025* [@report25]
+
+!!! warning "Budget"
+    Margins are below 5 %.</code></pre>
+<p>into markdown with these elements, which both renderers read:</p>
+<pre><code class="language-markdown">&lt;slate-caption&gt;
+
+*Source: annual report, 2025* [@report25]
+
+&lt;/slate-caption&gt;
+
+&lt;slate-admonition category="warning" heading="Budget"&gt;
+
+Margins are below 5 %.
+
+&lt;/slate-admonition&gt;</code></pre>
+
+<h4>Deck CSS</h4>
+<p><b>Today.</b> The company template finds a caption with a selector on the markup:</p>
+<pre><code class="language-css">html .deck-slide :is(.md, .markdown) p:has(&gt; em:only-child) { font-size: .8em; }</code></pre>
+<p><b>Built.</b> The base CSS selects the element and reads the settings:</p>
+<pre><code class="language-css">.deck-slide :is(.md, .markdown) slate-caption &gt; * { font-size: var(--deck-caption-size); color: var(--deck-caption-color); }</code></pre>
+
+<h4>Typst</h4>
+<p><b>Today.</b> The company template marks every emphasis, then tests each paragraph for the marks, because
+the emphasis is already drawn when the paragraph shows:</p>
+<pre><code class="language-plaintext">#let EMMARK = h(0pt)
+#show emph: it =&gt; [#EMMARK#it#EMMARK]
+#show par: it =&gt; if is-caption(it) { text(size: 0.8em, it) } else { it }</code></pre>
+<p><b>Built.</b> The base has <code>base-draw</code>, one function for each kind, and the template gives
+only the kinds that it changes. <code>it.body</code> is the content, and the attributes are
+<code>category</code> and <code>heading</code> for an admonition and <code>number</code> for a figure
+caption:</p>
+<pre><code class="language-plaintext">// base preamble, shortened
+#let base-draw = (
+  caption: it =&gt; {
+    set text(size: settings.caption.size, fill: settings.caption.color)
+    if "number" in it [#text(fill: settings.roles.fg, weight: "bold")[Figure #it.number.] ]
+    it.body
+  },
+  // key-message, admonition, figure, table
+)
+
+// in the deck template
+#let draw = (
+  caption: it =&gt; text(size: 0.8em, style: "italic", it.body),
+)</code></pre>
+
+<h3 id="sec-fit">One fit policy</h3>
+<p class="small">Status: <span class="good">built</span>, commit 3. A fixture deck, <code>test/fixtures/deck_fixture.jl</code>, has every block kind.</p>
+<p>Both targets do the same search. The text scale <code>s</code> goes down to 0.62. The figure scale
+<code>f</code> stays at or above <code>(1 + s) / 2</code>, with a floor of 0.25. One figure cap of 0.7 ×
+the slide height applies to every figure, charts too, so the cap is the same share of the page at 16:9,
+16:10 and 4:3. The Typst <code>fit</code> changes only the font size, as the live deck does.</p>
+<p>Units rule: in the slide body, text sizes and spacing are in <code>em</code> and follow
+<code>s</code>. Geometry is in <code>u</code> and stays fixed. A test keeps <code>px</code>,
+<code>pt</code> and <code>mm</code> out of the base deck. A slide that does not fit at the floors goes
+into a fit report: a warning in the export dialog, the deck print and the <code>export_pdf</code> answer.
+The export does not fail.</p>
+
+<h4><code>slides.js</code></h4>
+<p><b>Today.</b> Charts get a first pass of their own, down to 0.5, before the other figures and the
+text:</p>
+<pre><code class="language-javascript">const k = Math.min(hw / c.natW, (availH * 0.82) / c.natH);       // chart cap
+// …
+const k = Math.max(0.5, 1 - over / Math.max(1, tot));            // charts first
+// …
+over = _fitFigures(body, over);
+if (over &gt; 1 &amp;&amp; _shrinkText(body)) body.classList.add('scroll');  // floor 0.62 inside</code></pre>
+<p><b>Built.</b> Charts join the figures. The floors and the cap come from the settings, and one search
+finds <code>s</code> and <code>f</code>:</p>
+<pre><code class="language-javascript">const FIT = { textFloor: NaN, figFloor: NaN, figCap: NaN, mathFloor: NaN };   // read from --deck-fit-*
+function _fitSearch(over) {
+  const fits = (s, f) =&gt; over(s, f) &lt;= 1, tie = s =&gt; (1 + s) / 2;
+  // f: 6 bisection steps between its floor and 1; s: from 1 down to the text floor
+  …
+}</code></pre>
+
+<h4>Typst <code>fit</code></h4>
+<p><b>Today.</b> <code>slide</code> scales the whole body, down to 0.5, and a figure is 62 % of the body height:</p>
+<pre><code class="language-plaintext">#let FIGH = 0.62 * (142.875mm - 2 * 12mm)
+// …
+let s = if m.height &gt; sz.height { calc.max(0.5, sz.height / m.height) } else { 1.0 }
+scale(origin: top + center, x: s * 100%, y: s * 100%, box(width: sz.width, height: m.height, body))</code></pre>
+<p><b>Built.</b> Only the font size changes, so an <code>em</code> length follows <code>s</code> and a
+<code>u</code> length stays fixed, as live. <code>fit</code> records its result under
+<code>&lt;slate&gt;</code>, and <code>typst query</code> reads it:</p>
+<pre><code class="language-plaintext">// the same search as slides.js; floors from settings.fit
+(kind: "fit", slide: n, s: s, f: f, at_floor: at-floor, size: …)    // metadata under &lt;slate&gt;</code></pre>
+
+<h3 id="sec-figures">Figure export hook</h3>
+<p class="small">Status: <span class="good">built</span>, commit 7, in SEB and the worker.</p>
+<p>A package adds a method of <code>slate_export_figure</code> in SEB for each format that it can write.
+The worker calls it at export, on the value that the cell showed, so it needs no tab. The Typst PDF export
+and an exporter call it. The deck print does not, because it prints the live page. The hook does not change
+the live deck.</p>
+<p>The hook gets a <code>FigureContext</code>. On a slide 1 px is 1 u, so text drawn at <code>width</code>
+has the deck size, and the fit then scales the picture as one unit.</p>
+
+<h4>Figure of an HTML output in the Typst export</h4>
+<p><b>Today.</b> A component gets its picture from the open tab, with no size and no target
+(<code>inspect.js</code>):</p>
+<pre><code class="language-javascript">const r = await impl.exportFigure(el, { params: props, kind, theme, vars, dark: _paletteIsDark(vars) });</code></pre>
+<p>An <code>html_fragment</code> is a screen capture from the open tab. With no capture, a chart or a
+component prints a note and HTML prints nothing:</p>
+<pre><code class="language-julia">png = try; cell_image(nb, c.id); catch; nothing; end
+png === nothing || (fig = (copy(png), "png"))
+# …
+elseif _has_component(o)
+    print(io, "#notefig(\"[component not captured …]\")\n")
+end</code></pre>
+<p><b>Built.</b> SEB has the function and its context. A later version can add a field with a default, so a
+method that reads only the first fields keeps working:</p>
+<pre><code class="language-julia">slate_export_figure(io::IO, ::MIME, x, ctx) = false   # false: decline, try the next path
+
+Base.@kwdef struct FigureContext
+    width::Float64                       # column width in CSS px; 1 px = 1 u on a slide
+    max_height::Union{Nothing,Float64}   # figure cap in u on a slide, nothing in a document
+    scale::Float64                       # factor for a raster
+    slate_palette::String                # palette of the figures
+    dark::Bool
+    text_size::Float64 = 16.0            # body text size in the same px
+    roles::Dict{String,String} = Dict{String,String}()   # colour roles as hex
+end</code></pre>
+<p>A package writes the formats that its type has. This is a fragment:</p>
+<pre><code class="language-julia">function SlateExtensionsBase.slate_export_figure(io::IO, ::MIME"image/svg+xml", p::MyPlot, ctx)
+    write(io, my_svg(p; width = ctx.width, dark = ctx.dark))
+    return true
+end</code></pre>
+<p>Typst asks for PDF, then SVG, then PNG, and takes the first form that it gets. The order of the paths is
+the Julia hook, then the component <code>exportFigure</code> with the same context fields, then the paths
+of today. ECharts and Makie stay on their paths. <code>provide_deck_template!(…; body_width)</code> gives
+the width of the template's body in <code>u</code>, so that <code>width</code> is right for a template with
+its own margins.</p>
+<p>When a hook throws, the export goes to the next path and adds a line to the export warnings. The worker
+keeps the value of each output whose type has a method, until the cell runs again. A cell that Slate
+restored from its memo has no value, so the export uses the stored output and warns with the names of those
+cells. A picture from the hook has the live size of the figure.</p>
+
+<h3 id="sec-layout">Layout source and regions</h3>
+<p class="small">Status: <span class="good">built</span>, commit 8.</p>
+<p>An exporter needs to know where the PDF deck puts each block. Each block of a slide is one
+<code>#blk(…)[…]</code> call in <code>doc.typ</code>. A compile with the input <code>slate-marks=1</code>
+writes one record for each block and each region, as metadata under <code>&lt;slate&gt;</code>. A compile
+with no such input writes none, and the pages are the same.</p>
+<pre><code class="language-sh">typst query doc.typ "&lt;slate&gt;" --input slate-marks=1 --field value</code></pre>
+<p>A record has its <code>page</code>, the text size <code>size</code>, the line height <code>lh</code> and
+the box <code>x</code>, <code>y</code>, <code>w</code>, <code>h</code>. All lengths are in <code>u</code>
+from the top left corner of the page. Slate runs the query beside the compile, and a query that fails gives
+one warning.</p>
+<p><code>region(name, body)</code> draws a part of a slide as a named region: <code>title</code>,
+<code>subtitle</code>, <code>byline</code> or <code>abstract</code>. A template must put such a part in a
+region, or an exporter gets no region and no region text. The live deck has
+<code>data-deck-region</code> and <code>&lt;slate-subtitle&gt;</code>-style elements for the same parts.
+The export dialog warns of a region that is taller than its container, outside the page, or over another
+region or block.</p>
+<pre><code class="language-plaintext">#let metablock(title, subtitle, byline, abstract) = {
+  region("title", text(size: 80 * u, weight: "bold", title))
+  if subtitle != none { region("subtitle", text(size: 40 * u, subtitle)) }
+  if byline != none { region("byline", byline) }
+}</code></pre>
+<p><code>center-body(body)</code> gives the body of a <code>layout=center</code> slide the width of its
+content, as the live deck does.</p>
+
+<h3 id="sec-exporter">Exporter hook</h3>
+<p class="small">Status: <span class="good">built</span>, commit 9, in SEB and the hub.</p>
+<p>An exporter adds a file format of the slide deck. Slate builds the deck value on the hub and calls
+<code>f(deck)</code> on the worker of the notebook. The export dialog lists the format, and the route
+<code>/api/&lt;notebook&gt;/export/&lt;name&gt;</code> and the tool <code>export(notebook; format, path)</code> give
+the file. This exporter writes a Markdown outline:</p>
+<pre><code class="language-julia">register_exporter!("outline"; label = "Markdown outline", ext = "md", mime = "text/markdown") do deck
+    io = IOBuffer()
+    println(io, "# ", deck["title"])
+    for (i, s) in enumerate(deck["slides"])
+        t = s["title"]
+        println(io, "\n## ", i, ". ", t === nothing ? "(no title)" : t["text"])
+        for b in s["blocks"]
+            b["markdown"] === nothing || println(io, "\n", strip(b["markdown"]))
+        end
+    end
+    take!(io)
+end</code></pre>
+<p>The hub checks the name, the extension and the MIME types, and refuses a file of more than 256 MiB.
+<code>f</code> can return <code>(bytes, warnings)</code>. The warnings go to the export dialog, the header
+<code>X-Slate-Warnings</code> and the tool answer, and the file is written all the same.</p>
+
+<h4>The deck value</h4>
+<p><code>deck</code> is a <code>Dict{String,Any}</code> of plain Base values. A length is in <code>u</code>.
+A box is a <code>Dict</code> with <code>"x"</code>, <code>"y"</code>, <code>"w"</code> and
+<code>"h"</code> from the top left corner of the slide. A later Slate can add keys.</p>
+<table>
+  <thead><tr><th>Key</th><th>Value</th></tr></thead>
+  <tbody>
+    <tr><td><code>"title"</code></td><td>The deck title, or <code>""</code>.</td></tr>
+    <tr><td><code>"size"</code>, <code>"ratio"</code></td><td>The slide size <code>(w, h)</code> in <code>u</code>, and <code>"16:9"</code>, <code>"16:10"</code> or <code>"4:3"</code>.</td></tr>
+    <tr><td><code>"settings"</code></td><td>The merged deck settings, one <code>Dict</code> for each group, with colours as hex.</td></tr>
+    <tr><td><code>"slides"</code></td><td>One <code>Dict</code> for each slide: <code>"layout"</code>, <code>"title"</code>, <code>"notes"</code>, <code>"transition"</code>, <code>"regions"</code>, <code>"blocks"</code>, and <code>"cells"</code> for a grid.</td></tr>
+    <tr><td>a block</td><td><code>"kind"</code>, <code>"cell"</code>, <code>"markdown"</code>, <code>"box"</code>, <code>"size"</code>, <code>"lineheight"</code>, <code>"path"</code>, and for a figure <code>"forms"</code>: <code>(mime, bytes)</code> pairs in the order of <code>figure_mimes</code>.</td></tr>
+  </tbody>
+</table>
+<p>A video or audio type in <code>figure_mimes</code> asks for the video and audio files of markdown. Each
+one is a figure block with the bytes of the file as its form. An exporter that wants SVG and PNG declares
+both, and Slate keeps each form that the figure hook gives.</p>
+
+<h3 id="sec-grid">Grid</h3>
+<p class="small">Status: <span class="good">built</span>, commit 10.</p>
+<p>A <code>:::: grid</code> group puts boxes of text in rows that share column widths. Slate draws it as a
+CSS grid live and as a Typst <code>grid</code> in the PDF, from the same markdown. Grids nest. A bad value
+gives an outline with a tooltip on the page and a warning in the export dialog.</p>
+<pre><code class="language-markdown">:::: {.grid columns="3fr 1fr" gap=24 fill=tint-blue align=center}
+::: cell
+**Frame N**
+:::
+::: {.cell fill=tint-teal}
+**Frame N+1**
+:::
+::::</code></pre>
+<p>The grid takes <code>columns</code> and <code>gap</code>. A cell takes <code>fill</code>,
+<code>align</code>, <code>valign</code> and <code>size</code>. The settings group <code>[grid]</code> has
+<code>gap</code> and <code>pad</code>. The deck value gets <code>"cells"</code> for each slide, and a
+block <code>"path"</code> that lists the groups around it. Both decks find <code>:::: columns</code> and
+<code>:::: grid</code> in one CommonMark parse.</p>
+
+<h3 id="sec-charts">Inline charts</h3>
+<p class="small">Status: <span class="good">built</span>, commit 11.</p>
+<p>A <code>{{ echart(…) }}</code> value in markdown draws on the notebook page and the live deck when its
+cell renders. In the PDF and in an exporter, the open tab draws the SVG at the width of its column, also in
+a grid cell. A code-cell chart on a slide has its live size too. With no open tab the export gives a
+warning that names the cells.</p>
+
+<h2>Why keep the Typst PDF next to the Chrome print</h2>
+<p>Typst keeps Makie charts as vector graphics with text that you can select. Chrome print makes them
+raster images. Typst also exports without a browser when a deck has only Makie charts. The cost is to keep
+the CSS and the Typst code in parity. With the deck settings, a change of the look is 1 or 2 values, and a
+test (<code>test_slides_parity.jl</code>) checks that the base PDF has the paragraph gap of the settings and
+the slide number of the live deck.</p>
+
+<h2>What changes for current users</h2>
+<ul>
+  <li>The base deck uses Inter on both targets. The PDF loses New Computer Modern, and its text size moves
+    to the live size: 34 u (it was 19 pt).</li>
+  <li>The smallest text scale is 0.62 on both decks (the PDF had 0.5). Live charts shrink with the other
+    figures. On a slide that fits at full size, a chart becomes about 15 % smaller.</li>
+  <li>The figure cap is 0.7 of the slide height for pictures and charts on both decks.</li>
+  <li>The Typst <code>fit</code> replaces the body-height box of
+    <a href="https://github.com/kahliburke/KaimonSlate.jl/pull/86">PR #86</a> with a change of the font
+    size only.</li>
+  <li>The slides PDF takes the palette of the Theme picker (<code>light</code> is Daylight,
+    <code>dark</code> is Midnight). Its text is no longer black.</li>
+  <li>On a deck template with fixed colours, figures take the palette of the template and stop following
+    the UI theme.</li>
+  <li>The PDF draws <code>center</code> and <code>section</code> slides, column widths, tables, key
+    messages, captions, admonitions and the title slide as the live deck does.</li>
+  <li>A slide that does not fit, a missing image, a cell error and an output with no picture give a
+    warning. The export goes on.</li>
+</ul>
+
+<h2>PowerPoint</h2>
+<p>The exporter hook is in the PR. A PPTX writer is not. I keep it in my own package for now. A local
+writer reads the deck value and makes a PPTX of the company deck on the layouts of the company's PowerPoint
+template. It moves the placeholder of each layout to the box of a block or region, and it takes the
+figures from the figure hook as SVG or PNG. The writer is one user of the hook, as the Markdown outline
+above is another.</p>
+
+<h2 id="sec-built">Built</h2>
+<p>The PR has 11 commits on <code>main</code> at <code>3626af09</code>. Each commit carries its tests, its
+docs section and its changelog entry. Each tree is the tree of a state where the suites pass. Two docs
+pages change: <code>docs/src/deck-templates.md</code> is new, and <code>docs/src/slides.md</code> gets the
+parts that a slide author sees.</p>
+<table>
+  <thead><tr><th class="r">#</th><th>Commit</th><th>What it adds</th><th>Tests</th></tr></thead>
+  <tbody>
+    <tr><td class="r">1</td><td><code>69116cb7</code></td><td>Slide model: the PDF reads the layout tag and title of each slide</td><td><code>test_slides_model.jl</code></td></tr>
+    <tr><td class="r">2</td><td><code>4bce7282</code></td><td><code>provide_deck_template!</code>, SEB 0.11.4</td><td><code>test_slides_template.jl</code>, SEB tests</td></tr>
+    <tr><td class="r">3</td><td><code>9778226a</code></td><td>One fit search for text and figures; the fixture deck</td><td><code>test_slides_fit.jl</code></td></tr>
+    <tr><td class="r">4</td><td><code>a03def07</code></td><td>Deck settings and Inter as the base font</td><td><code>test_slides_settings.jl</code></td></tr>
+    <tr><td class="r">5</td><td><code>29473964</code></td><td>The base slides PDF takes the rhythm of the live deck</td><td><code>test_slides_parity.jl</code></td></tr>
+    <tr><td class="r">6</td><td><code>8396b3b4</code></td><td>Block kinds found in one place, and <code>draw</code> in Typst</td><td><code>test_slides_blocks.jl</code></td></tr>
+    <tr><td class="r">7</td><td><code>177ca0f2</code></td><td>Figure export hook: <code>slate_export_figure</code>, <code>FigureContext</code></td><td><code>test_slides_figure_hook.jl</code></td></tr>
+    <tr><td class="r">8</td><td><code>016463bf</code></td><td>Layout source: block and region boxes, <code>region</code></td><td><code>test_slides_layout.jl</code></td></tr>
+    <tr><td class="r">9</td><td><code>23629a9f</code></td><td>Exporter hook: <code>register_exporter!</code>, the deck value</td><td><code>test_slides_exporter.jl</code></td></tr>
+    <tr><td class="r">10</td><td><code>fe493229</code></td><td>The <code>:::: grid</code> group</td><td><code>test_slides_grid.jl</code></td></tr>
+    <tr><td class="r">11</td><td><code>29185a30</code></td><td>Inline <code>{{ }}</code> charts on slides and in exports</td><td><code>test_slides_charts.jl</code></td></tr>
+  </tbody>
+</table>
+<p>The PR states these gaps: footnotes on slides, PDF chart text at 14 u against 20 u live, a failed
+<code>{{ }}</code> in a document that is dropped with no warning, 1.66 GiB peak Typst memory on a 29-slide
+deck, and an inline chart export that needs an open tab. It also lists four values that exist twice, with
+the reason for each.</p>
+
+<h2>Questions</h2>
+<ol>
+  <li>Is the direction right for Slate: TOML settings, <code>--deck-*</code> custom properties,
+    <code>&lt;slate-caption&gt;</code>-style elements, <code>slate_export_figure</code> and
+    <code>register_exporter!</code> in SEB?</li>
+  <li>Do you want it as one PR, or as a stack of PRs along the commit lines? A PR that needs SEB changes
+    holds them with the core change, and you keep the SEB release.</li>
+</ol>
+</main>
+</body>
+</html>
