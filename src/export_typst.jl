@@ -680,7 +680,7 @@ function _typst_preamble_slides(title::AbstractString; syntax::AbstractString = 
     // to max, as the live `width: 100%`. `widths` (`auto` and `fr` columns, from the `widths` of a
     // `::: table` fence) replaces this rule: an `auto` column takes the width of its content and the
     // `fr` columns share the rest. The rebuilt table has `fr` columns, or `auto` and `fr` columns,
-    // which tell this rule that the table is done.
+    // which tell this rule that the table is done. So a raw Typst table with such columns stays as written.
     #let base-table(it, widths: none) = if type(it.columns) == array and it.columns.len() > 0 and it.columns.all(c => type(c) == fraction or c == auto) and it.columns.any(c => type(c) == fraction) { it } else {
       set text(size: settings.table.text-size)
       block(above: settings.text.paragraph-after, below: settings.rhythm.after-table, layout(sz => {
@@ -2190,7 +2190,7 @@ end
 # `n` of the record: the deck print gives the live index of the slide, the slides preamble `fit` the
 # page of the PDF (`_page_label`).
 _fit_warnings(records; label = n -> "Slide $n") =
-    ["$(label(r["slide"])) does not fit at the smallest text size: its end runs past the page bottom."
+    ["$(label(r["slide"])) does not fit: its end runs past the page bottom."
      for r in records if r isa AbstractDict && get(r, "kind", "") == "fit" && get(r, "at_floor", false) === true]
 
 # The name of page `p` of a slides PDF in a warning: "Slide N", with N the number of its slide in the

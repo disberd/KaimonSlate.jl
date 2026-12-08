@@ -3563,8 +3563,8 @@ function create_tools(GateTool::Type)
     "hidden")`; `body ∈ ("","large","normal","compact","small")`. `path` overrides the output
     file (default: a temp path). Returns the written path — pass it to `Read` to see the pages.
     For a deck (`slides` or `present`), the answer also lists the export warnings of the export
-    dialog: a deck setting that failed its check, and each slide that does not fit at the smallest
-    text size.
+    dialog: a deck setting that failed its check, and each slide that does not fit at the text
+    floor.
 
     Set `layout="slides"` to render a 16:9 (or the notebook's `slideratio`, 16:10 or 4:3) presentation DECK — one slide
     per page, segmented by markdown headings + `slide`/`notes` cell tags (see the live "Present"

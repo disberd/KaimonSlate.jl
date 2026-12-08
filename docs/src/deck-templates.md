@@ -59,7 +59,7 @@ The base deck draws each `:::: columns` group with `slidecols`. A template can r
 
 The preamble also defines `SLIDE_H` and the slide unit `u`. One `u` is 1/1920 of the page width at 16:9 and 16:10, and 1/1440 at 4:3. This is the unit of the live canvas, so `120 * u` takes the same share of the slide as 120 CSS px on the live deck.
 
-`fit` records its result for each slide as metadata under the label `<slate>`: `(kind: "fit", slide, s, f, at_floor, size)`. `s` is the text scale and `f` is the figure scale. `at_floor` is true when the slide does not fit at the smallest text scale. The export dialog warns about each such slide. A slide that skips `fit` gives no record.
+`fit` records its result for each slide as metadata under the label `<slate>`: `(kind: "fit", slide, s, f, at_floor, size)`. `s` is the text scale and `f` is the figure scale. `at_floor` is true when the slide does not fit at the text floor (the deck setting `fit.text-floor`, or 1 with `fit.text = "fixed"`). The export dialog warns about each such slide. A slide that skips `fit` gives no record.
 
 The base `slide` and the base `fit` stay callable as `base-slide` and `base-fit` after you redefine the names. Your `slide` can call `base-slide` for the layouts that it does not change. This fragment draws a section slide in its own way:
 

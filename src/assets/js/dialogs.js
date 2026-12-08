@@ -580,7 +580,7 @@ async function _runPdfExport() {
   finally { hideLoading(); }
 }
 // The export warnings of the last PDF (the hub sends them in `X-Slate-Warnings`), for example a
-// slide that does not fit at the smallest text size. The PDF is written all the same.
+// slide that does not fit at the text floor. The PDF is written all the same.
 function _pdfShowWarnings(list) {
   const ul = document.getElementById('pdfwarns');
   ul.innerHTML = list.map(w => '<li>⚠ ' + _esc(w) + '</li>').join('');
