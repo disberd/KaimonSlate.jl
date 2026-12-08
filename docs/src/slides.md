@@ -170,7 +170,7 @@ HTML export, a grid has its columns and its text attributes, but no fill.
 
 A slide that is taller than its page gets smaller, on the live deck and in the PDF deck. The text and the figures share the shrink. The text goes down to 0.62 of its size. At text scale `s`, a figure keeps at least `(1 + s) / 2` of its full size. Every figure, charts included, is at most 0.7 of the slide height.
 
-A slide that does not fit at 0.62 runs past the bottom of the page. The export dialog shows a warning for each such slide, and the PDF is written all the same.
+A slide that does not fit at 0.62 runs past the bottom of the page. The export dialog shows a warning for each such slide, and the PDF is written all the same. On the contact sheet (`?deck=sheet`) and on the live deck when it is not in full screen, such a slide has a red edge round its body. Full screen, a capture and the print do not show the edge.
 
 To give the same kind of content the same size on each slide, set `fit.text = "fixed"` in the deck settings. Then the text scale is 1 on each slide, on the live deck and in the PDF deck, and `fit.text-floor` has no effect. Figures still get smaller, and a display equation that is wider than its column still gets smaller. A slide that does not fit at full size runs past the bottom of the page and gives the same warning.
 

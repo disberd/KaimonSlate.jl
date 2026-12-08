@@ -3249,6 +3249,13 @@ body.presenting { overflow: hidden; }
   font-size: calc(var(--u) * 20); color: var(--deck-dim); font-variant-numeric: tabular-nums; opacity: .7; }
 .deck-slide[data-layout="title"] .slide-num, .deck-slide[data-layout="section"] .slide-num,
 .deck-slide[data-layout="cover"] .slide-num { display: none; }
+/* A slide that does not fit at the text floor (`.scroll` on the deck, `data-at-floor` on a sheet cell)
+   has a red edge round its body, and its number on the sheet is red. The deck shows it only when it is
+   not in full screen: full screen is for the audience. A capture (`shot`, `render`) and the print do
+   not show it. */
+html:not(.deck-shot, .deck-render) .deck:not(:fullscreen) .slide-body.scroll,
+.deck-sheet-cell[data-at-floor] .slide-body { outline: 3px solid #e5484d; outline-offset: -3px; }
+.deck-sheet-cell[data-at-floor] .deck-sheet-n { background: #e5484d; }
 
 /* `?deck=…&shot=1`: a capture of the slide alone. */
 html.deck-shot .deck-hud, html.deck-shot .deck-edge, html.deck-shot .deck-progress,
