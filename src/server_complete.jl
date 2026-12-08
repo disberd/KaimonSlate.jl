@@ -1251,25 +1251,19 @@ function _make_router(h::Hub)
                             "ETag" => etag,
                             "Cache-Control" => "no-cache"], bytes)
     end)
-    # Vendored map GeoJSON for echarts `registerMap` (e.g. /assets/maps/world.json) — served
+    # Vendored map GeoJSON for echarts `registerMap` (e.g. /assets/maps/world.json) and the base deck
+    # font (Inter 4.1, OFL, `assets/fonts/inter`, the `@font-face` rules of notebook.css) — served
     # immutable; the front-end fetches + registers a map once per page.
-    HTTP.register!(router, "GET", "/assets/maps/{file}", req -> begin
-        f = HTTP.getparam(req, "file")
-        (occursin('/', f) || occursin('\\', f) || occursin("..", f) || !endswith(f, ".json")) && return HTTP.Response(404)
-        p = joinpath(dirname(_JS_DIR), "maps", f)
-        isfile(p) ? HTTP.Response(200, ["Content-Type" => "application/json",
-                                        "Cache-Control" => "public, max-age=31536000, immutable"], read(p)) :
-                    HTTP.Response(404)
-    end)
-    # The base deck font (Inter 4.1, OFL, `assets/fonts/inter`): the `@font-face` rules of notebook.css.
-    HTTP.register!(router, "GET", "/assets/fonts/inter/{file}", req -> begin
-        f = HTTP.getparam(req, "file")
-        (occursin('/', f) || occursin('\\', f) || occursin("..", f) || !endswith(f, ".ttf")) && return HTTP.Response(404)
-        p = joinpath(_INTER_DIR, f)
-        isfile(p) ? HTTP.Response(200, ["Content-Type" => "font/ttf",
-                                        "Cache-Control" => "public, max-age=31536000, immutable"], read(p)) :
-                    HTTP.Response(404)
-    end)
+    for (route, dir, ext, ctype) in (("/assets/maps/{file}", joinpath(dirname(_JS_DIR), "maps"), ".json", "application/json"),
+                                     ("/assets/fonts/inter/{file}", _INTER_DIR, ".ttf", "font/ttf"))
+        HTTP.register!(router, "GET", route, req -> begin
+            f = HTTP.getparam(req, "file")
+            p = endswith(f, ext) ? _confined_path(dir, f) : nothing
+            p !== nothing && isfile(p) ? HTTP.Response(200, ["Content-Type" => ctype,
+                                                              "Cache-Control" => "public, max-age=31536000, immutable"], read(p)) :
+                                         HTTP.Response(404)
+        end)
+    end
     # Local site host: serve a persistent named site (export_to_site) over HTTP so its client-side
     # index — which `fetch`es slate-site.json (blocked on file://) — works. Greedy `**` for nested
     # slug dirs; `_site_file` resolves + guards against `..` traversal outside the site dir.
