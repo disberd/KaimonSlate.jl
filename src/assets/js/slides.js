@@ -733,7 +733,8 @@
     const charts = _slideCharts();
     const u = parseFloat(slide.style.getPropertyValue('--u')) || 1;
     for (const c of charts) { _presentChart(c.inst, u); _ghostStart(c.inst); }
-    if (_fitBody(body, charts)) body.classList.add('scroll');
+    // A scroll bar makes the body narrower: the tables with `widths` take the new width.
+    if (_fitBody(body, charts)) { body.classList.add('scroll'); _tableWidths(body); }
   }
   // The fit parameters of a slide, from the custom properties of the slide (`_fitSettings`). `textFloor`
   // and `figCap` are the deck settings `fit.text-floor` and `fit.figure-cap`; `figFloor` and `mathFloor`
@@ -807,7 +808,7 @@
     const slide = body.parentNode;
     _fitSettings(slide);
     _fitMath(body);
-    _tableWidths(body);
+    const tables = _tableWidths(body);
     const capH = FIT.figCap * slide.clientHeight;
     const figs = [...body.querySelectorAll('.slidefig, :is(.output, .md, .snap) :is(img, video)')]
       .filter(e => !e.closest('.slidefig > *') && getComputedStyle(e).position !== 'absolute');
@@ -818,6 +819,7 @@
       slide.style.setProperty('--shrink', s);
       figs.forEach(e => e.style.removeProperty('--fitw'));
       htmls.forEach(e => e.style.removeProperty('--fitk'));
+      tables.forEach(_tableCols);
       for (const c of charts) {
         const hw = (c.dom.parentElement && c.dom.parentElement.clientWidth) || c.natW;
         const k = f * Math.min(hw / c.natW, capH / c.natH);
@@ -879,10 +881,12 @@
     }
   }
   // A table in a `::: {.table widths="auto 3 1 1"}` fence (`<slate-table widths>`, block_kinds.jl) has
-  // the columns of the slides PDF (`base-table`): an `auto` column is as wide as its widest cell on one
-  // line, and the numbers share the rest of the table width. The widths go on a `<colgroup>` as `--w`
-  // (notebook.css reads it on a slide only) and are in em of the table, so they follow `--shrink`.
+  // the columns of the slides PDF (`base-table`, a Typst table with `auto` and `fr` columns). Measure
+  // the width of each column of each such table at its content width, in em of the table, and keep it
+  // on the host with the table width. `_tableCols` then sets the columns for the text scale in force.
+  // Returns the hosts.
   function _tableWidths(body) {
+    const hosts = [];
     for (const host of body.querySelectorAll('slate-table[widths]')) {
       const t = host.querySelector(':scope > table');
       if (!t || !t.rows.length) continue;
@@ -894,20 +898,48 @@
         ws.forEach(() => cg.appendChild(document.createElement('col')));
         t.prepend(cg);
       }
-      // Lay the table out at its content width to measure each `auto` column, then put it back.
       t.classList.add('tw-measure');
       const nat = [...t.rows[0].cells].map(c => c.getBoundingClientRect().width);
       t.classList.remove('tw-measure');
       const em = parseFloat(getComputedStyle(t).fontSize);
-      _colWidths(ws, nat.map(w => w / em), host.clientWidth).forEach((w, i) => cg.children[i].style.setProperty('--w', w));
+      host._tw = { t, cg, ws, nat: nat.map(w => w / em), W: host.clientWidth };
+      _tableCols(host);
+      hosts.push(host);
     }
+    return hosts;
   }
-  // The CSS widths of the columns: `auto` takes its measured width `natEm` (in em), and a number `n`
-  // takes `n / sum` of what is left of the table width `W` (in px).
-  function _colWidths(ws, natEm, W) {
-    let autoEm = 0, sum = 0;
-    ws.forEach((w, i) => { if (w === 'auto') autoEm += natEm[i]; else sum += parseFloat(w); });
-    return ws.map((w, i) => w === 'auto' ? natEm[i] + 'em' : 'calc((' + W + 'px - ' + autoEm + 'em) * ' + parseFloat(w) / sum + ')');
+  // Set the columns of a measured table (`_tableWidths`) for its text size now. The widths go on the
+  // `<colgroup>` as `--w`, which notebook.css reads on a slide only. A cell of an `auto` column that
+  // keeps its width has `tw-auto` and does not wrap, as in Typst: its text is not exactly in
+  // proportion to the text size, so at another text scale the measured width can be short by a
+  // fraction of a pixel.
+  function _tableCols(host) {
+    const { t, cg, ws, nat, W } = host._tw;
+    const { w, wrap } = _colWidths(ws, nat, W / parseFloat(getComputedStyle(t).fontSize));
+    w.forEach((x, i) => cg.children[i].style.setProperty('--w', x + 'em'));
+    for (const r of t.rows) [...r.cells].forEach((c, i) => c.classList.toggle('tw-auto', ws[i] === 'auto' && !wrap[i]));
+  }
+  // The column widths of Typst for the `widths` entries `ws`, the content widths `nat` of the columns
+  // and the table width `W`, all in em. An `auto` column takes its content width and the numbers share
+  // the rest in proportion. When the `auto` columns are wider than the table, the number columns get 0
+  // and the `auto` columns share the table width as Typst shares it: a column narrower than an equal
+  // share keeps its width, and each other column gets an equal share of the rest and wraps (`wrap`).
+  function _colWidths(ws, nat, W) {
+    const auto = ws.map(x => x === 'auto');
+    let sumA = 0, sumN = 0;
+    ws.forEach((x, i) => { if (auto[i]) sumA += nat[i]; else sumN += parseFloat(x); });
+    const w = ws.map((x, i) => auto[i] ? nat[i] : sumA <= W ? (W - sumA) * parseFloat(x) / sumN : 0);
+    const wrap = ws.map(() => false);
+    if (sumA <= W) return { w, wrap };
+    let fair = -Infinity, rest = W, n = auto.filter(Boolean).length, changed = true;
+    while (changed && n > 0) {
+      changed = false;
+      const last = fair;
+      fair = rest / n;
+      ws.forEach((_, i) => { if (auto[i] && nat[i] <= fair && nat[i] > last) { rest -= nat[i]; n--; changed = true; } });
+    }
+    ws.forEach((_, i) => { if (auto[i] && nat[i] > fair) { w[i] = fair; wrap[i] = true; } });
+    return { w, wrap };
   }
   function _sizeCanvas(slide, vw, vh) {
     const [W, H] = _canvasSize();
