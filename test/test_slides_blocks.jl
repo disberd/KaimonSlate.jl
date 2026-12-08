@@ -61,13 +61,10 @@ include("slides_helpers.jl")
         # The records of a slides project of `src` with the deck template source `tpl`.
         function records(tpl)
             nb = _mknb(src)
-            nb.deck_template = (; hash = "h", source = tpl, settings = "", files = Dict{String,Vector{UInt8}}(), body_width = nothing)
-            dir = NS._build_slides_project(nb)
-            try
+            nb.deck_template = _tpl(; source = tpl)
+            _with_project(nb) do dir
                 q(label) = NS._typst_query(joinpath(dir, "doc.typ"), label)
-                return (; ratio = only(q("<cap>")) / only(q("<body>")), probe = q("<probe>"), warns = NS._draw_warnings(q("<slate>")))
-            finally
-                rm(dir; recursive = true, force = true)
+                (; ratio = only(q("<cap>")) / only(q("<body>")), probe = q("<probe>"), warns = NS._draw_warnings(q("<slate>")))
             end
         end
         # The base deck: a caption is `caption.size` of the body text, and no key warns.
@@ -104,16 +101,13 @@ include("slides_helpers.jl")
         mark(k) = "<!--raw-typst #context [#metadata(here().position().y.pt()) <$k>]-->"
         nb = _mknb("#%% md id=a\n## A\n\n> Key$(mark("k1")) message.\n\n#%% md id=b\nNext$(mark("k2")) cell.\n\n" *
                    "#%% md id=c\n## B\n\n| a |\n|---|\n| 1 |\n\n#%% md id=d\nNext cell.\n")
-        dir = NS._build_slides_project(nb)
-        try
+        _with_project(nb) do dir
             doc = joinpath(dir, "doc.typ")
             y(k) = only(NS._typst_query(doc, "<$k>")) / (720 / 1920)      # in u
             s = NS.deck_settings("", "").values
             line = s["text"]["size"].value * s["text"]["line-height"]
             @test y("k2") - y("k1") ≈ line + s["key-message"]["pad-y"].value + s["rhythm"]["cell-gap"].value atol = 0.5
             @test count("#mdcell(tight: true)[", read(doc, String)) == 2  # the cell that ends with the table too
-        finally
-            rm(dir; recursive = true, force = true)
         end
     end
 end

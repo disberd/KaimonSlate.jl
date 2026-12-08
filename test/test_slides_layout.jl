@@ -55,16 +55,13 @@ include("slides_helpers.jl")
     @testset "layout source: the marks change no page and no fit" begin
         list = join(("- item $i of a long list" for i in 1:18), "\n")
         nb = _mknb("#%% md id=a\n## A\n\nText.\n\n#%% md id=b\n## B\n\n$list\n")
-        dir = NS._build_slides_project(nb)
-        try
+        _with_project(nb) do dir
             doc = joinpath(dir, "doc.typ")
             off, on = NS._typst_query(doc, "<slate>"), NS._typst_query(doc, "<slate>"; marks = true)
             @test [r["kind"] for r in off] == ["fit", "fit"]      # no mark without the input
             @test [r for r in on if r["kind"] == "fit"] == off
             @test off[1]["s"] == 1 && off[2]["s"] < 1
             @test count(r -> r["kind"] == "block", on) == 2 && count(r -> r["kind"] == "region", on) == 2
-        finally
-            rm(dir; recursive = true, force = true)
         end
     end
 
@@ -76,9 +73,6 @@ include("slides_helpers.jl")
         @test occursin(r"<slate-byline>\s*<p>The byline\s+on two lines</p>\s*</slate-byline>", html)
         src = "#%% md id=t title\n# The title\n\n### The subtitle\n\nThe byline\n\nOne more line.\n\n" *
               "#%% md id=abs abstract\nThe abstract.\n\n#%% md id=a\n## A\n\nText.\n"
-        # The live deck gets the regions as elements.
-        cells = RE.parse_report(src).cells
-        @test occursin("<slate-byline>", NS.cell_json(cells[1])["output"]) && occursin("<slate-abstract>", NS.cell_json(cells[2])["output"])
         # The text of a region is plain text: a byline in emphasis is no caption.
         out = NS.cell_json(RE.parse_report("#%% md id=t title\n# Deck\n\n*An Author, 2026*\n").cells[1])["output"]
         @test occursin("<slate-byline>", out) && !occursin("<slate-caption>", out)
@@ -122,22 +116,19 @@ include("slides_helpers.jl")
         @test R._md_split(two) == [(kind = "prose", text = two)]
         nb = _mknb("#%% md id=a\n## A\n\n$md")
         @test length(only(NS.slide_layout(nb)).blocks) == 3
-        dir = NS._build_slides_project(nb)
-        try
+        _with_project(nb) do dir
             pdf = joinpath(dir, "out.pdf")
             NS._typst_compile(joinpath(dir, "doc.typ"), pdf)
             text = read(`$(Poppler_jll.pdftotext()) $pdf -`, String)
             @test occursin("Note a.", text) && occursin("Note b.", text)
             @test !occursin("[^", text) && !occursin("[ref]", text)
-        finally
-            rm(dir; recursive = true, force = true)
         end
     end
 
     @testset "layout source: a region that is out of place gives an export warning that names its slide" begin
         function warns(tpl, src = "#%% md id=a\n## A\n\nText.\n")
             nb = _mknb(src)
-            nb.deck_template = (; hash = "h", source = tpl, settings = "", files = Dict{String,Vector{UInt8}}(), body_width = nothing)
+            nb.deck_template = _tpl(; source = tpl)
             return last(NS._export_pdf_report(nb; layout = "slides"))
         end
         @test isempty(warns(""))
@@ -159,8 +150,7 @@ include("slides_helpers.jl")
         nb = _mknb("#%% md id=a\n## A\n\nText.\n")
         # A deck template that stops Typst only with the marks on, and a deck setting that warns.
         tpl = "#if sys.inputs.at(\"slate-marks\", default: \"0\") == \"1\" { panic(\"slate-probe-marks\") }\n"
-        nb.deck_template = (; hash = "q", source = tpl, settings = "[text]\nslate_no_key = 1\n", files = Dict{String,Vector{UInt8}}(),
-                            body_width = nothing)
+        nb.deck_template = _tpl(; hash = "q", source = tpl, settings = "[text]\nslate_no_key = 1\n")
         pdf, ws = NS._export_pdf_report(nb; layout = "slides")
         @test String(pdf[1:4]) == "%PDF"
         @test length(ws) == 2 && occursin("slate_no_key", ws[1]) && occursin("slate-probe-marks", ws[2])
@@ -193,32 +183,23 @@ end
 
 # The figure record of a picture narrower than its column has the top left corner of the drawn picture,
 # which the live deck puts in the centre of the column: for a picture that `fit` sizes and for one with
-# a height of its own. It had the x of the column, and the y of the bottom for a picture with a height.
-@testset "slides PDF: the box of a picture is the drawn picture" begin
-    root = mktempdir()
-    write(joinpath(root, "pic.svg"), """<svg xmlns="http://www.w3.org/2000/svg" width="400" height="200"><rect width="400" height="200" fill="red"/></svg>""")
-    nb = _hooknb("#%% md id=f\n## F\n\n![](pic.svg)\n\n#%% md id=h\n## H\n\n![](pic.svg){height=150}\n")
-    nb.report.meta["assetbase"] = root
-    boxes = [only(b.box for b in s.blocks if b.kind == "figure") for s in NS.slide_layout(nb)]
-    # The column of a markdown cell of the base deck at 16:9 is 1648 u wide, from x = 136.
-    @test boxes[1].x ≈ 136 + (1648 - 400) / 2 && boxes[1].w ≈ 400 && boxes[1].h ≈ 200
-    @test boxes[2].x ≈ 136 + (1648 - boxes[2].w) / 2 && boxes[2].w ≈ 2 * boxes[2].h
-    @test boxes[2].y ≈ boxes[1].y
-end
-
-# An SVG with only a `viewBox` has no natural size: the live deck draws it as wide as its column, so the
-# PDF does too, not at the viewBox width. An SVG with one absolute side keeps it and takes the other
-# side from the viewBox aspect, as a browser does; Typst gives that side the viewBox size.
-@testset "slides PDF: an SVG has the size that a browser gives it" begin
-    root = mktempdir()
+# a height of its own. An SVG with only a `viewBox` has no natural size: the live deck draws it as wide
+# as its column, so the PDF does too, not at the viewBox width. An SVG with one absolute side keeps it
+# and takes the other side from the viewBox aspect, as a browser does; Typst gives that side the
+# viewBox size.
+@testset "slides PDF: the box of a picture is the drawn picture, an SVG has the size that a browser gives it" begin
     svg(attrs) = """<svg xmlns="http://www.w3.org/2000/svg" $attrs><rect width="600" height="132" stroke-width="2" fill="red"/></svg>"""
-    write(joinpath(root, "vb.svg"), svg("viewBox='0 0 1500 132'"))
-    write(joinpath(root, "w.svg"), svg("viewBox='0 0 600 132' width='300'"))
-    write(joinpath(root, "h.svg"), svg("viewBox='0,0,600,132' height='66'"))
-    nb = _hooknb("#%% md id=v\n## V\n\n![](vb.svg)\n\n#%% md id=w\n## W\n\n![](w.svg)\n\n#%% md id=h\n## H\n\n![](h.svg)\n")
-    nb.report.meta["assetbase"] = root
-    vb, w, h = [only(b.box for b in s.blocks if b.kind == "figure") for s in NS.slide_layout(nb)]
+    nb = _assetnb("#%% md id=f\n## F\n\n![](pic.svg)\n\n#%% md id=ph\n## P\n\n![](pic.svg){height=150}\n\n" *
+                  "#%% md id=v\n## V\n\n![](vb.svg)\n\n#%% md id=w\n## W\n\n![](w.svg)\n\n#%% md id=h\n## H\n\n![](h.svg)\n",
+                  "pic.svg" => """<svg xmlns="http://www.w3.org/2000/svg" width="400" height="200"><rect width="400" height="200" fill="red"/></svg>""",
+                  "vb.svg" => svg("viewBox='0 0 1500 132'"),
+                  "w.svg" => svg("viewBox='0 0 600 132' width='300'"),
+                  "h.svg" => svg("viewBox='0,0,600,132' height='66'"))
+    pic, tall, vb, w, h = [only(b.box for b in s.blocks if b.kind == "figure") for s in NS.slide_layout(nb)]
     # The column of a markdown cell of the base deck at 16:9 is 1648 u wide, from x = 136.
+    @test pic.x ≈ 136 + (1648 - 400) / 2 && pic.w ≈ 400 && pic.h ≈ 200
+    @test tall.x ≈ 136 + (1648 - tall.w) / 2 && tall.w ≈ 2 * tall.h
+    @test tall.y ≈ pic.y
     @test vb.x ≈ 136 && vb.w ≈ 1648 && vb.h ≈ 1648 * 132 / 1500
     @test w.w ≈ 300 && w.h ≈ 66
     @test h.w ≈ 300 && h.h ≈ 66

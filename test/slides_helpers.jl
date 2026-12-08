@@ -49,6 +49,47 @@ function _hooknb(src)
     return nb
 end
 
+# A notebook of `src` with a temporary asset directory that holds the files (`name => content`).
+# `mk` makes the notebook; use `_hooknb` when a cell must run.
+function _assetnb(src, files::Pair...; mk = _mknb)
+    root = mktempdir()
+    for (name, content) in files
+        write(joinpath(root, name), content)
+    end
+    nb = mk(src)
+    nb.report.meta["assetbase"] = root
+    return nb
+end
+
+# Build the slides project of `nb`, call `f(dir)` and remove the project. Return what `f` returns.
+function _with_project(f, nb; kw...)
+    dir = NS._build_slides_project(nb; kw...)
+    try
+        return f(dir)
+    finally
+        rm(dir; recursive = true, force = true)
+    end
+end
+
+# A deck template, as `notebook_deck_template` returns it.
+_tpl(; hash = "h", source = "", settings = "", files = Dict{String,Vector{UInt8}}(), body_width = nothing) =
+    (; hash, source, settings, files, body_width)
+
+# Call `f(path)` on a PDF that is given as bytes or as a path. A PDF given as bytes is a temporary file.
+function _withpdf(f, pdf)
+    pdf isa AbstractString && return f(pdf)
+    path = tempname() * ".pdf"
+    write(path, pdf)
+    try
+        return f(path)
+    finally
+        rm(path)
+    end
+end
+# The text of a PDF (Poppler `pdftotext`; `args` are extra options), and the fonts that it embeds.
+_pdftext(pdf, args = ``) = _withpdf(f -> read(`$(Poppler_jll.pdftotext()) $args $f -`, String), pdf)
+_pdffonts(pdf) = _withpdf(f -> read(`$(Poppler_jll.pdffonts()) $f`, String), pdf)
+
 # A tool type for `create_tools` that keeps what each tool was registered with.
 struct _XTool; name::String; f::Any; timeout_ms::Any; end
 _XTool(name, f; timeout_ms = nothing) = _XTool(String(name), f, timeout_ms)

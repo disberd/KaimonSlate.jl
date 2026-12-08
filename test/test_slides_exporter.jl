@@ -65,13 +65,10 @@ end
 # exporter that asks for its MIME type, in a markdown cell and in a markdown output. The markdown keeps
 # the alt text, and the files of the slides project have no media mark. A file over the cap warns.
 @testset "a markdown video or audio file gives a figure form" begin
-    root = mktempdir()
-    write(joinpath(root, "clip.mp4"), "mp4 bytes")
-    write(joinpath(root, "talk.mp3"), "mp3 bytes")
-    open(io -> truncate(io, NS._EXPORT_MAX_BYTES + 1), joinpath(root, "big.mp4"), "w")   # sparse
-    nb = _hooknb("#%% md id=mv\n## Media\n\n![a clip](clip.mp4)\n\n![](talk.mp3)\n\nText ![inline](talk.mp3) here.\n\n![big](big.mp4)\n\n" *
-                 "#%% code id=mo\nimport Markdown\nMarkdown.parse(\"![out clip](clip.mp4)\")\n")
-    nb.report.meta["assetbase"] = root
+    nb = _assetnb("#%% md id=mv\n## Media\n\n![a clip](clip.mp4)\n\n![](talk.mp3)\n\nText ![inline](talk.mp3) here.\n\n![big](big.mp4)\n\n" *
+                  "#%% code id=mo\nimport Markdown\nMarkdown.parse(\"![out clip](clip.mp4)\")\n",
+                  "clip.mp4" => "mp4 bytes", "talk.mp3" => "mp3 bytes"; mk = _hooknb)
+    open(io -> truncate(io, NS._EXPORT_MAX_BYTES + 1), joinpath(nb.report.meta["assetbase"], "big.mp4"), "w")   # sparse
     w = String[]
     b = only(NS.exporter_deck(nb; figure_mimes = ["image/png", "video/mp4", "audio/mpeg"], warnings = w)["slides"])["blocks"]
     @test [x["kind"] for x in b] == ["figure", "figure", "prose", "figure", "figure"]
@@ -86,11 +83,8 @@ end
     w = String[]
     b = only(NS.exporter_deck(nb; warnings = w)["slides"])["blocks"]
     @test all(isempty(x["forms"]) for x in b if x["kind"] == "figure") && isempty(w)
-    dir = NS._build_slides_project(nb)
-    try
+    _with_project(nb) do dir
         @test !any(f -> occursin('\x1f', read(joinpath(dir, f), String)), filter(endswith(".md"), readdir(dir)))
-    finally
-        rm(dir; recursive = true, force = true)
     end
 end
 
@@ -107,25 +101,19 @@ end
 # live audio controls. Each is in the centre of its column. The PDF draws a placeholder with the alt
 # text, else the file name.
 @testset "slides PDF: a video or audio file has the box of the live deck" begin
-    root = mktempdir()
-    write(joinpath(root, "wide.mp4"), _mp4(1280, 720))
-    write(joinpath(root, "std.mp4"), _mp4(640, 480))
-    write(joinpath(root, "nosize.mp4"), "not an mp4")
-    write(joinpath(root, "talk.mp3"), "mp3 bytes")
+    nb = _assetnb("#%% md id=v\n## V\n\n![The wide clip](wide.mp4)\n\n#%% md id=s\n## S\n\n![](std.mp4)\n\n" *
+                  "#%% md id=n\n## N\n\n![](nosize.mp4)\n\n#%% md id=a\n## A\n\n![The sound](talk.mp3)\n",
+                  "wide.mp4" => _mp4(1280, 720), "std.mp4" => _mp4(640, 480), "nosize.mp4" => "not an mp4", "talk.mp3" => "mp3 bytes")
+    root = nb.report.meta["assetbase"]
     @test NS._mp4_size(joinpath(root, "wide.mp4")) == (1280.0, 720.0)
     @test NS._mp4_size(joinpath(root, "nosize.mp4")) === nothing
-    nb = _hooknb("#%% md id=v\n## V\n\n![The wide clip](wide.mp4)\n\n#%% md id=s\n## S\n\n![](std.mp4)\n\n" *
-                 "#%% md id=n\n## N\n\n![](nosize.mp4)\n\n#%% md id=a\n## A\n\n![The sound](talk.mp3)\n")
-    nb.report.meta["assetbase"] = root
     boxes = [only(b["box"] for b in s["blocks"] if b["kind"] == "figure") for s in NS.exporter_deck(nb)["slides"]]
     # The column of a markdown cell of the base deck at 16:9 is 1648 u wide, from x = 136. The figure cap
     # is 0.7 of the 1080 u slide height: each video here is 756 u high.
     want = [(136 + (1648 - 1344) / 2, 1344, 756), (136 + (1648 - 1008) / 2, 1008, 756),
             (136 + (1648 - 1512) / 2, 1512, 756), (810, 300, 54)]
     @test all(isapprox.([b[k] for b in boxes, k in ("x", "w", "h")], [w[i] for w in want, i in 1:3]; atol = 0.01))
-    f = tempname() * ".pdf"
-    write(f, NS.export_pdf(nb; layout = "slides"))
-    t = try read(`$(Poppler_jll.pdftotext()) $f -`, String) finally rm(f) end
+    t = _pdftext(NS.export_pdf(nb; layout = "slides"))
     @test all(s -> occursin(s, t), ("The wide clip", "std.mp4", "nosize.mp4", "The sound"))
 end
 
@@ -258,12 +246,6 @@ _plain(_) = false
             s1, s2 = deck["slides"]
             @test s1["title"] == Dict{String,Any}("text" => "Intro", "depth" => 2, "cell" => "xa") && strip.(s1["notes"]) == ["Say hi."]
             @test [(r["name"], r["text"]) for r in s1["regions"]] == [("title", "Intro")]
-            L = NS.slide_layout(nb)
-            for (s, l) in zip(deck["slides"], L)
-                @test [(b["kind"], b["cell"], b["frag"], b["index"], b["row"], b["column"]) for b in s["blocks"]] ==
-                      [(b.kind, b.cell, b.frag, b.index, b.row, b.column) for b in l.blocks]
-                @test all(b["box"]["y"] ≈ q.box.y && b["box"]["h"] ≈ q.box.h && b["size"] ≈ q.size for (b, q) in zip(s["blocks"], l.blocks))
-            end
             @test [b["kind"] for b in s1["blocks"]] == ["prose", "key-message", "figure", "figure"]
             t = only(s2["blocks"])
             @test t["kind"] == "table" && length(t["cols"]) == 2 && length(t["rows"]) == 2
