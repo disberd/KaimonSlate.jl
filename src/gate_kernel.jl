@@ -1809,21 +1809,21 @@ _export_figure_args(cellid, slot, mimes, ctx) =
                      "width" => Float64(ctx.width), "max_height" => Float64(something(ctx.max_height, 0.0)),
                      "scale" => Float64(ctx.scale), "slate_palette" => String(ctx.slate_palette), "dark" => ctx.dark,
                      "text_size" => Float64(ctx.text_size), "roles" => Dict{String,String}(ctx.roles))
+# The field `k` of an answer that crosses the gate: a NamedTuple of the worker, or a dictionary with
+# symbol or string keys. `default` stands for a missing field, and for `x` that is `nothing`.
+_wire_field(x, k::Symbol, default = nothing) =
+    x isa AbstractDict ? get(x, k, get(x, String(k), default)) : hasproperty(x, k) ? getproperty(x, k) : default
+
 # The answer of the worker tool `__slate_export_figure` as the result of `export_figure`, or `nothing`
-# when it is no answer. The gate carries the NamedTuple of the worker as it is; a dictionary with
-# string keys is read too.
+# when it is no answer.
 function _gate_figure(res)
-    field(k) = res isa AbstractDict ? get(res, String(k), "") : hasproperty(res, k) ? getproperty(res, k) : ""
+    field(k) = _wire_field(res, k, "")
     field(:held) isa Bool || return nothing
     bytes = try; Base64.base64decode(String(field(:b64))); catch; return nothing; end
     return (; held = field(:held), mime = String(field(:mime)), bytes, error = String(field(:error)),
             type = String(field(:type)))
 end
-function export_figure(::Kernel, cellid::AbstractString, slot::Integer, mimes, ctx)
-    r = figure_export(cellid, slot, mimes, ctx)
-    return (; held = r.held, mime = get(r, :mime, ""), bytes = get(r, :bytes, UInt8[]), error = get(r, :error, ""),
-            type = get(r, :type, ""))
-end
+export_figure(::Kernel, cellid::AbstractString, slot::Integer, mimes, ctx) = figure_export(cellid, slot, mimes, ctx)
 
 """
     run_exporter(kernel, name, deck; maxbytes) -> NamedTuple
@@ -1845,7 +1845,7 @@ run_exporter(::Kernel, name::AbstractString, deck; maxbytes::Integer) = _gate_ex
 # The file and the export warnings of an answer of `__slate_export` (`exporter_wire`). The hub checks
 # the size again: it does not trust the worker for it.
 function _gate_export(res, maxbytes::Integer)
-    field(k) = res isa AbstractDict ? get(res, String(k), nothing) : hasproperty(res, k) ? getproperty(res, k) : nothing
+    field(k) = _wire_field(res, k)
     field(:ok) === true || error("the exporter failed: ", something(field(:error), "no answer from the worker"))
     bytes = field(:bytes)
     bytes isa AbstractVector{UInt8} || error("the exporter gave no bytes")
@@ -2176,7 +2176,7 @@ profile_source(k::GateKernel, ::Report; file::AbstractString) =
     _tool(k, "__slate_profile_source", Dict{String,Any}("file" => String(file)); timeout = 60.0)
 
 # Capture markdown interpolation expressions in the worker (rich, one each).
-function interpolate(k::GateKernel, report::Report, exprs::Vector{String}; cell::AbstractString = "")
+function interpolate(k::GateKernel, report::Report, exprs::Vector{String}; cell::AbstractString)
     prepare!(k, report)
     wires = try
         _tool(k, "__slate_interp", Dict("exprs" => exprs, "cell" => String(cell)))
@@ -2336,7 +2336,7 @@ _deck_file_name_ok(name::AbstractString) =
 # decode. A worker with an older SlateExtensionsBase sends no settings (`""`) and no body width. A body
 # width that is not a number of slide units in (0, 10000] is `nothing`: the base body width.
 function _decode_deck_template(res)
-    field(x, k::Symbol) = x === nothing ? nothing : get(x, k, get(x, String(k), nothing))
+    field(x, k::Symbol) = _wire_field(x, k)
     field(res, :ok) === true || return nothing
     hash, source, entries = field(res, :hash), field(res, :source), field(res, :files)
     settings = something(field(res, :settings), "")
