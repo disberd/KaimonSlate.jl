@@ -78,7 +78,8 @@ include("slides_helpers.jl")
         for (g, k, v) in (("text", "size", "\"100000000000000000000u\""), ("text", "size", "\"0u\""),
                           ("text", "size", "\"-5u\""), ("columns", "gap", "\"-100u\""),
                           ("text", "line-height", "1e25"), ("text", "line-height", "-1"),
-                          ("fit", "text-floor", "2"), ("fit", "text-floor", "-1"), ("fit", "figure-cap", "0"))
+                          ("fit", "text-floor", "2"), ("fit", "text-floor", "-1"), ("fit", "figure-cap", "0"),
+                          ("text", "sublist-size", "\"0em\""))
             r = NS.deck_settings("", "[$g]\n$k = $v\n")
             @test wpath(r, "$g.$k") == 1 && r.values == base.values
         end

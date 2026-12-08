@@ -57,7 +57,7 @@ const _DECK_MAX_CATEGORIES = 32
 # keeps each value a plain number in CSS and Typst.
 _deck_range(g, k) = g == "fit" ? (0.0, 1.0, false) :
                     endswith(k, "line-height") ? (0.5, 4.0, true) :
-                    g == "text" && k == "size" ? (0.0, 10000.0, false) : (0.0, 10000.0, true)
+                    g == "text" && k in ("size", "sublist-size") ? (0.0, 10000.0, false) : (0.0, 10000.0, true)
 
 # The kind of a key, from its base value.
 function _deck_kind(g, k, v)
