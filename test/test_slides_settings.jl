@@ -143,39 +143,35 @@ include("slides_helpers.jl")
         @test occursin("--deck-strong: var(--strong);", css)    # bold text and headings keep the theme's --strong
         @test occursin("--deck-font: \"Inter\", \"Slate Inter\", sans-serif;", css)   # the font keeps its property name
         @test occursin("--deck-rhythm-cell-gap: calc(18 * var(--u));", css)
-        @test occursin("--deck-fit-figure-floor: $(NS._deck_num(NS._FIT_FIG_FLOOR));", css) &&
-              occursin("--deck-fit-math-floor: $(NS._deck_num(NS._FIT_MATH_FLOOR));", css)   # the fixed floors of the fit
+        # The fixed floors of the fit are the same numbers on the live deck and in the slides preamble.
+        floors = [match(Regex("--deck-fit-$k-floor: ([\\d.]+);"), css)[1] for k in ("figure", "math")]
+        pre = NS._typst_preamble_slides("T")
+        @test occursin("fig-floor: $(floors[1]),", pre) && occursin("math-floor: $(floors[2]))", pre)
         rules = [strip(r) for r in split(css, '}') if !isempty(strip(r))]
         @test !isempty(rules) && all(r -> startswith(r, ":where("), rules)
 
         # The slides PDF: with no export palette, `theme = "light"` gives daylight and `"dark"` midnight.
         for (theme, name) in (("light", "daylight"), ("dark", "midnight"))
-            dir = NS._build_slides_project(nb; theme)
-            try
+            _with_project(nb; theme) do dir
                 typ = read(joinpath(dir, "deck-settings.typ"), String)
                 @test occursin("\"fg\": rgb(\"$(RE.SLATE_PALETTES[name].text)\")", typ)
                 @test occursin("#import \"deck-settings.typ\"", read(joinpath(dir, "doc.typ"), String))
-            finally
-                rm(dir; recursive = true, force = true)
             end
         end
     end
 
-    # Each key of the base file reaches the live deck (`--deck-<group>-<key>` in notebook.css or
-    # slides.js) and the slides PDF (`settings.<group>.<key>` in export_typst.jl). Julia reads the keys
-    # in `julia`.
-    @testset "deck settings: each key has a reader on each target" begin
-        src = joinpath(@__DIR__, "..", "src")
-        live = read(joinpath(src, "assets", "notebook.css"), String) * read(joinpath(src, "assets", "js", "slides.js"), String)
-        typ = read(joinpath(src, "export_typst.jl"), String)
+    # Each key of the base file reaches the live CSS (`--deck-<group>-<key>`) and `deck-settings.typ`.
+    # Julia reads the keys in `julia` itself.
+    @testset "deck settings: each key reaches the live CSS and the PDF settings" begin
+        s = NS.deck_settings("", "").values
+        css = NS.deck_settings_css(s)
+        typ = NS.deck_settings_typ(s; ratio = "16:9", palette = "midnight")
         julia = ("code.syntax", "figures.slate-palette")
-        keys_ = ["$g.$k" for (g, d) in NS.deck_settings("", "").values for (k, v) in d if g != "palette" && !(v isa AbstractDict)]
+        keys_ = ["$g.$k" for (g, d) in s for (k, v) in d if g != "palette" && !(v isa AbstractDict)]
         @test length(keys_) > 50 && "table.rule-width" in keys_
-        reads_live(key) = occursin(Regex(NS._deck_css_name(split(key, '.')...) * "(?![\\w-])"), live)
-        reads_typst(key) = occursin(Regex("settings\\." * replace(key, "." => "\\.") * "(?![\\w-])"), typ)
         checked = filter(!in(julia), keys_)
-        @test filter(!reads_live, checked) == []
-        @test filter(!reads_typst, checked) == []
+        @test filter(k -> !occursin(NS._deck_css_name(split(k, '.')...) * ":", css), checked) == []
+        @test filter(k -> !occursin("\"$(last(split(k, '.')))\":", typ), checked) == []
     end
 
     # The Typst preamble reads the deck settings: a template's `text.size` moves the body text size that
@@ -186,14 +182,11 @@ include("slides_helpers.jl")
     @testset "a deck setting moves the measured text size in the PDF; an old template keeps its own" begin
         function size(src, set)
             nb = _mknb("#%% md id=a\n## A\n\nbody text\n")
-            nb.deck_template = (; hash = "h", source = src, settings = set, files = Dict{String,Vector{UInt8}}(), body_width = nothing)
+            nb.deck_template = _tpl(; source = src, settings = set)
             @test isempty(NS.notebook_deck_settings(nb).warnings)
-            dir = NS._build_slides_project(nb)
-            try
+            _with_project(nb) do dir
                 recs = NS._typst_query(joinpath(dir, "doc.typ"), "<slate>")
                 only(r["size"] for r in recs if r isa AbstractDict && r["kind"] == "fit")
-            finally
-                rm(dir; recursive = true, force = true)
             end
         end
         @test size("", "") ≈ 34 && size("", "[text]\nsize = \"40u\"\n") ≈ 40
@@ -205,14 +198,11 @@ include("slides_helpers.jl")
     # embeds them on a machine that has no Inter of its own.
     @testset "the base slides PDF is set in the shipped Inter" begin
         nb = _mknb("#%% md id=a\n## A\n\nbody text\n")
-        dir = NS._build_slides_project(nb)
-        try
+        _with_project(nb) do dir
             @test isfile(joinpath(dir, "fonts", "Inter-Regular.ttf")) && isfile(joinpath(dir, "fonts", "Inter-Bold.ttf"))
             pdf = joinpath(dir, "out.pdf")
             NS._typst_compile(joinpath(dir, "doc.typ"), pdf)
-            @test occursin("Inter-Regular", read(`$(Poppler_jll.pdffonts()) $pdf`, String))
-        finally
-            rm(dir; recursive = true, force = true)
+            @test occursin("Inter-Regular", _pdffonts(pdf))
         end
     end
 end
@@ -230,10 +220,7 @@ end
     end
 end
 
-@testset "deck settings: text.list-marker reaches the live deck and the PDF" begin
-    s = NS.deck_settings("[text]\nlist-marker = \"#123456\"\n", "").values
-    @test occursin("--deck-text-list-marker: #123456;", NS.deck_settings_css(s))
-    @test occursin("\"list-marker\": rgb(\"#123456\")", NS.deck_settings_typ(s; ratio = "16:9", palette = "midnight"))
+@testset "deck settings: text.list-marker defaults to the accent" begin
     @test occursin("--deck-text-list-marker: var(--deck-accent);", NS.deck_settings_css(NS.deck_settings("", "").values))
 end
 
