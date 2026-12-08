@@ -110,4 +110,31 @@ include("slides_helpers.jl")
             @test count("#mdcell(tight: true)[", read(doc, String)) == 2  # the cell that ends with the table too
         end
     end
+
+    # A `::: {.table widths="…"}` fence around a table: the page gets the widths on the table element,
+    # and the slides PDF draws `auto` and `fr` columns, for a markdown cell and for the markdown output
+    # of a code cell. Widths that do not fit the table give an outline on the page, an export warning,
+    # and the base column widths.
+    @testset "table widths: the page, the PDF columns, a warning" begin
+        tbl = "| Label | b | c |\n|---|---|---|\n| one | 2 | 3 |\n"
+        fence(w) = "::: {.table widths=\"$w\"}\n\n$tbl\n:::\n"
+        @test occursin("<slate-table widths=\"auto 3 1\">", R.markdown_html(fence("auto 3 1.0")))
+        h = R.markdown_html(fence("auto 3"))
+        @test occursin("<slate-table data-warn=", h) && !occursin("<slate-table widths", h)
+        for bad in ("auto 3", "auto auto auto", "auto 0 1", "auto x 1")
+            w = String[]
+            R._md_kinds(fence(bad); warns = w)
+            @test length(w) == 1
+        end
+        nb = _hooknb("#%% md id=a\n## A\n\n$(fence("auto 3 1"))\n#%% md id=b\n## B\n\n$(fence("auto 3"))\n" *
+                     "#%% code id=c\nimport Markdown\nMarkdown.parse($(repr(fence("1 auto 2"))))\n")
+        warns = String[]
+        _with_project(nb; warnings = warns) do dir
+            out = IOBuffer()
+            NS._typst_run("query", joinpath(dir, "doc.typ"), ["table", "--field", "columns"]; out)
+            cols = JSON.parse(String(take!(out)))
+            @test ["auto", "3fr", "1fr"] in cols && ["1fr", "auto", "2fr"] in cols
+        end
+        @test count(w -> startswith(w, "Cell b:") && occursin("has 2 entries", w), warns) == 1
+    end
 end

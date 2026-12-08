@@ -50,6 +50,10 @@ were written when they went out. They are marked.
   and the PDF deck, so the same kind of content has the same size on each slide. Figures and wide equations still get smaller.
 - A slide that does not fit at the text floor has a red edge round its body on the contact sheet and on the live deck when it is
   not in full screen. Full screen, a capture and the deck print do not show it.
+- A `::: {.table widths="auto 3 1 1"}` fence sets the column widths of the table in it, on the live deck and in the PDF deck: an
+  `auto` column takes the width of its content, and the numbers share the rest, as Typst `fr` columns. The fence also works around
+  the markdown output of a code cell. An exporter gets the widths in the cell marks of the table. A count that is not the number of
+  columns gives an outline and an export warning.
 
 ### Changed
 

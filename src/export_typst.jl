@@ -677,11 +677,18 @@ function _typst_preamble_slides(title::AbstractString; syntax::AbstractString = 
     // (max), and the room between the sums of min and max goes to the columns in proportion to
     // max - min. A word ends at a space and after a hyphen, where a browser breaks a line too. When
     // `table.full-width` is on, a table narrower than its column takes the full width, in proportion
-    // to max, as the live `width: 100%`. The rebuilt table has `fr` columns, which tell this rule that
-    // the table is done.
-    #let base-table(it) = if type(it.columns) == array and it.columns.len() > 0 and it.columns.all(c => type(c) == fraction) { it } else {
+    // to max, as the live `width: 100%`. `widths` (`auto` and `fr` columns, from the `widths` of a
+    // `::: table` fence) replaces this rule: an `auto` column takes the width of its content and the
+    // `fr` columns share the rest. The rebuilt table has `fr` columns, or `auto` and `fr` columns,
+    // which tell this rule that the table is done.
+    #let base-table(it, widths: none) = if type(it.columns) == array and it.columns.len() > 0 and it.columns.all(c => type(c) == fraction or c == auto) and it.columns.any(c => type(c) == fraction) { it } else {
       set text(size: settings.table.text-size)
       block(above: settings.text.paragraph-after, below: settings.rhythm.after-table, layout(sz => {
+        if widths != none {
+          let f = it.fields()
+          let children = f.remove("children")
+          return table(..f, columns: widths, ..children)
+        }
         if type(it.columns) != array or it.columns.any(c => c != auto) { return it }
         let n = it.columns.len()
         let cells = it.children.map(c => if c.func() == table.header { c.children } else { (c,) }).flatten()
@@ -855,7 +862,16 @@ function _typst_preamble_slides(title::AbstractString; syntax::AbstractString = 
       slate-admonition: (attrs, body) => draw-kind(draw, own, "admonition", attrs + (body: body),
         quote(block: true, { strong(attrs.at("heading", default: "")); parbreak(); body })),
       slate-figure: (attrs, body) => body,
-      slate-table: (attrs, body) => draw-kind(draw, own, "table", attrs + (body: body), body),
+      // A table with `widths` gets them in `base-table`; this inner rule applies before the one of
+      // `base-rhythm`.
+      slate-table: (attrs, body) => {
+        let w = attrs.at("widths", default: none)
+        let body = if w == none { body } else {
+          show table: it => base-table(it, widths: w.split(" ").map(e => if e == "auto" { auto } else { float(e) * 1fr }))
+          body
+        }
+        draw-kind(draw, own, "table", attrs + (body: body), body)
+      },
     )
     $(_CITE_SHOW)
     // Marks: the layout source of an exporter. With `--input slate-marks=1` each block (`blk`) and
@@ -1417,7 +1433,8 @@ end
 # plain CommonMark there), and citations rewritten to sentinels for the preamble's cite rule.
 # `compfig(i)` returns the staged filename for the i-th interpolation's component figure, or
 # `nothing` — the caller owns staging because only it has the project dir (see
-# `_build_typst_project`). `fignum` is the figure number of a cell with the `caption` tag.
+# `_build_typst_project`). `fignum` is the figure number of a cell with the `caption` tag. `warns` gets
+# the warnings of the `widths` of a table fence.
 #
 # `src` may be a FRAGMENT of the cell (a `---`-split slide chunk, or the body left after the hoisted
 # H1 was dropped). `_md_template` numbers a fragment's interpolations from 1, while `c.interp` and
@@ -1425,7 +1442,7 @@ end
 # that is `interpbase`. Get it wrong and the fragment silently renders an earlier one's value.
 function _md_for_typst(c::Cell, src::AbstractString = c.source; citekeys = Set{String}(),
                        figrefs = Dict{String,Tuple{Int,String}}(), compfig = _ -> nothing,
-                       interpbase::Integer = 0, fignum::Union{Nothing,Integer} = nothing)
+                       interpbase::Integer = 0, fignum::Union{Nothing,Integer} = nothing, warns = nothing)
     tmpl, exprs = ReportEngine._md_template(src)
     s = tmpl
     for i in 1:length(exprs)
@@ -1434,8 +1451,8 @@ function _md_for_typst(c::Cell, src::AbstractString = c.source; citekeys = Set{S
         s = replace(s, ReportEngine._interp_token(i) => _interp_typst_md(exprs[i], o, compfig(g)))
     end
     s = _normalize_math_delims(s)
+    s = ReportRender._md_kinds(s; plain = true, caption = :caption in c.flags ? fignum : nothing, warns)
     s = _strip_deck_markup(s)
-    s = ReportRender._md_kinds(s; plain = true, caption = :caption in c.flags ? fignum : nothing)
     s = _plain_math_macros(s)
     return _rewrite_citations(s, citekeys; figrefs = figrefs, unknown = _cite_missing)
 end
@@ -1496,6 +1513,7 @@ end
 
 # `:::` fenced-div lines and `. . .` pauses structure a presented slide (columns, builds); cmarker would
 # print them as text. Print shows a slide's finished state, so the markers go and their content stays.
+# Call it after `_md_kinds`, which reads the `widths` of a `::: table` fence.
 function _strip_deck_markup(src::AbstractString)
     (occursin(":::", src) || occursin(". . .", src)) || return String(src)
     out = String[]
@@ -1911,14 +1929,14 @@ function _emit_output_md!(io::IO, dir, file, md, tail, blk)
 end
 
 # Emit an output's markdown or math form natively; false if it has neither, or Typst can't set it.
-# `stage` gets the markdown before it is written (see `_emit_output!`).
-function _emit_typeset_output!(io::IO, dir::AbstractString, base::AbstractString, o; blk = _plain_block, stage = identity)
+# `stage` gives the text to write for the markdown (see `_emit_output!`).
+function _emit_typeset_output!(io::IO, dir::AbstractString, base::AbstractString, o; blk = _plain_block, stage)
     _has_figure_bytes(o) && return false
     md = _output_chunk(o, "text/markdown")
     if md !== nothing
         src = _normalize_math_delims(md; tex = _portable_tex)
         if _typst_typesets(:md, src)
-            _emit_output_md!(io, dir, base * ".md", stage(ReportRender._md_kinds(src; plain = true)), "\n", blk)
+            _emit_output_md!(io, dir, base * ".md", stage(src), "\n", blk)
             return true
         end
     end
@@ -1975,9 +1993,15 @@ function _emit_output!(io::IO, dir::AbstractString, base::AbstractString, nb::Li
                        override::Bool = false, outputs::AbstractString = "all",
                        compfigs::_CompFigs = _NO_COMPFIGS, blk = _plain_block, warnings = nothing)
     put(kind, parts...) = print(io, blk(kind, string(parts...)))
-    # The images of a markdown output are staged as those of a markdown cell (`warnings` gets a line
-    # for each image whose file is not in the project).
-    stage(md) = _stage_typst_md_media(md, dir, base * "_out", _proj_root(nb); warnings, cell = c.id, media = true)
+    # The markdown of an output gets its block kinds, and its images are staged as those of a markdown
+    # cell. `warnings` gets a line for each image whose file is not in the project and for the `widths`
+    # of a table fence that do not fit the table.
+    function stage(md)
+        tw = String[]
+        s = _strip_deck_markup(ReportRender._md_kinds(md; plain = true, warns = tw))
+        _cell_warnings!(warnings, c, tw)
+        return _stage_typst_md_media(s, dir, base * "_out", _proj_root(nb); warnings, cell = c.id, media = true)
+    end
     o = c.output
     (o === nothing || !_outputs_any(outputs)) && return
     texts = _outputs_text_ok(outputs)
@@ -2001,7 +2025,7 @@ function _emit_output!(io::IO, dir::AbstractString, base::AbstractString, nb::Li
     md = hooked ? nothing : ReportRender._markdown_output(o)
     if md !== nothing
         # Prose: typeset as a markdown cell's would be, rather than rasterized as HTML.
-        _emit_output_md!(io, dir, base * "_out.md", stage(ReportRender._md_kinds(_normalize_math_delims(md); plain = true)), "\n\n", blk)
+        _emit_output_md!(io, dir, base * "_out.md", stage(_normalize_math_delims(md)), "\n\n", blk)
         return
     end
     if texts && isempty(o.display) && !isempty(o.value_repr)
@@ -3097,6 +3121,12 @@ function _group_warnings!(warnings, c, ds, gw, pieces)
             end
         end
     end
+    _cell_warnings!(warnings, c, ws)
+end
+
+# Add each warning of `ws` to the export `warnings` once, as "Cell <id>: <warning>.".
+function _cell_warnings!(warnings, c, ws)
+    warnings === nothing && return
     for w in unique(ws)
         msg = "Cell $(c.id): $w."
         msg in warnings || push!(warnings, msg)
@@ -3168,10 +3198,12 @@ function _emit_slide_frag!(io::IO, dir, base, nb, frag::NamedTuple; theme, chart
             end
             return tight
         end
+        tw = String[]
         md = _md_for_typst(c, src; citekeys = citekeys, figrefs = figidx.labels,
                            compfig = _compfig_stager(c, dir, base, compfigs, sizes),
                            interpbase = frag.interpbase,
-                           fignum = :caption in c.flags ? get(figidx.numbers, c.id, nothing) : nothing)
+                           fignum = :caption in c.flags ? get(figidx.numbers, c.id, nothing) : nothing, warns = tw)
+        _cell_warnings!(warnings, c, tw)
         md = _stage_typst_md_media(md, dir, base, _proj_root(nb); sizes, warnings, cell = c.id, media = true)   # author-embedded images → staged files
         isempty(strip(first(_take_media_marks(md)))) && return false
         for (k, b) in enumerate(ReportRender._md_split(md))

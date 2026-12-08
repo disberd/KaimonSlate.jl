@@ -807,6 +807,7 @@
     const slide = body.parentNode;
     _fitSettings(slide);
     _fitMath(body);
+    _tableWidths(body);
     const capH = FIT.figCap * slide.clientHeight;
     const figs = [...body.querySelectorAll('.slidefig, :is(.output, .md, .snap) :is(img, video)')]
       .filter(e => !e.closest('.slidefig > *') && getComputedStyle(e).position !== 'absolute');
@@ -876,6 +877,37 @@
         k.style.fontSize = (em * Math.max(FIT.mathFloor, f * 0.98)) + 'em';
       }
     }
+  }
+  // A table in a `::: {.table widths="auto 3 1 1"}` fence (`<slate-table widths>`, block_kinds.jl) has
+  // the columns of the slides PDF (`base-table`): an `auto` column is as wide as its widest cell on one
+  // line, and the numbers share the rest of the table width. The widths go on a `<colgroup>` as `--w`
+  // (notebook.css reads it on a slide only) and are in em of the table, so they follow `--shrink`.
+  function _tableWidths(body) {
+    for (const host of body.querySelectorAll('slate-table[widths]')) {
+      const t = host.querySelector(':scope > table');
+      if (!t || !t.rows.length) continue;
+      const ws = host.getAttribute('widths').split(' ');
+      let cg = t.querySelector(':scope > colgroup');
+      if (!cg || cg.children.length !== ws.length) {
+        if (cg) cg.remove();
+        cg = document.createElement('colgroup');
+        ws.forEach(() => cg.appendChild(document.createElement('col')));
+        t.prepend(cg);
+      }
+      // Lay the table out at its content width to measure each `auto` column, then put it back.
+      t.classList.add('tw-measure');
+      const nat = [...t.rows[0].cells].map(c => c.getBoundingClientRect().width);
+      t.classList.remove('tw-measure');
+      const em = parseFloat(getComputedStyle(t).fontSize);
+      _colWidths(ws, nat.map(w => w / em), host.clientWidth).forEach((w, i) => cg.children[i].style.setProperty('--w', w));
+    }
+  }
+  // The CSS widths of the columns: `auto` takes its measured width `natEm` (in em), and a number `n`
+  // takes `n / sum` of what is left of the table width `W` (in px).
+  function _colWidths(ws, natEm, W) {
+    let autoEm = 0, sum = 0;
+    ws.forEach((w, i) => { if (w === 'auto') autoEm += natEm[i]; else sum += parseFloat(w); });
+    return ws.map((w, i) => w === 'auto' ? natEm[i] + 'em' : 'calc((' + W + 'px - ' + autoEm + 'em) * ' + parseFloat(w) / sum + ')');
   }
   function _sizeCanvas(slide, vw, vh) {
     const [W, H] = _canvasSize();

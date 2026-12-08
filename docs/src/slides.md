@@ -166,6 +166,30 @@ grid with `columns=1`. A bad value, an unknown attribute, or text outside a grid
 outline on the notebook page and a warning in the export dialog. On the notebook page and in the
 HTML export, a grid has its columns and its text attributes, but no fill.
 
+### Table column widths
+
+Put a table in a `::: table` fence with `widths` to set its column widths, on the live deck and in
+the PDF deck:
+
+```markdown
+::: {.table widths="auto 3 1 1"}
+| Link | Rate | Margin | Loss |
+|:--|:-:|:-:|:-:|
+| Forward | 120 Mbps | 3.1 dB | 0.4 dB |
+:::
+```
+
+`widths` has one entry for each column. An `auto` column is as wide as its widest cell on one line.
+The numbers share the rest of the width in proportion, as Typst `fr` columns, and the table fills its
+column. So tables with the same `widths` have the same columns on each slide. At least one entry must
+be a number. A count that is not the number of columns, or an entry that is not `auto` or a number
+more than 0, gives an outline on the notebook page and a warning in the export dialog. Then the table
+keeps its usual widths, as it does on the notebook page, in the HTML export and in the document PDF.
+
+The fence also works around a table that a code cell returns with `Markdown.parse`. In that text, put
+an empty line after the opening fence line and before the closing one. Without them, Julia's Markdown
+reads the table as a paragraph.
+
 ### Tall slides
 
 A slide that is taller than its page gets smaller, on the live deck and in the PDF deck. The text and the figures share the shrink. The text goes down to 0.62 of its size. At text scale `s`, a figure keeps at least `(1 + s) / 2` of its full size. Every figure, charts included, is at most 0.7 of the slide height.
