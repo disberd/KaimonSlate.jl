@@ -77,7 +77,8 @@ were written when they went out. They are marked.
 - On the live deck, a capped image keeps its aspect. The fit scales an SVG or canvas output (a Plotly plot) as a figure.
 - PDF `u` is 1/1920 of the page width at 16:9 and 16:10, and 1/1440 at 4:3, as live. The PDF text size stays 50.67 u, which is 19 pt at 16:9.
 - The PDF column gap is 56 u and code is 0.62 em (was 8.5 pt). Wide display math shrinks to 0.4.
-- On the live deck, a cell that held only the slide heading is not drawn. A markdown output of a code cell is at body size (was 0.7 em).
+- On the live deck, a cell that held only the slide heading is not drawn. A markdown output of a code cell is at body size (was 0.7 em)
+  and as wide as its column, as in the PDF deck (it had 12 px of padding at each side).
 - A slide that does not fit at the smallest text size gives a warning in the export dialog and the deck print.
 - PDF body text is 34 u (was 19 pt), as live. The row gap is 48 u.
 - Inter 4.1 is the base font on both decks (the PDF used New Computer Modern). Slate ships it (OFL, 1.7 MB). The live base CSS reads the deck settings.
