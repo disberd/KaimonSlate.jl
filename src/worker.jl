@@ -1842,9 +1842,9 @@ __slate_table_page(table_id::String, page::Int, page_size::Int, sort_col::Int, s
 """Capture markdown `{{ }}` interpolation expressions (rich): one wire-form each. `cell` is the id of the
 markdown cell: each value keeps its figure under `(cell, i)` for the export, after the figures of the
 cell's last run go."""
-function __slate_interp(exprs::Vector{String}; cell::String = "")
-    isempty(cell) || _figure_forget!(cell)
-    return [run_capture(_NS[], e; capture = DemuxCapture(), figure_key = isempty(cell) ? nothing : (cell, i))
+function __slate_interp(exprs::Vector{String}; cell::String)
+    _figure_forget!(cell)
+    return [run_capture(_NS[], e; capture = DemuxCapture(), figure_key = (cell, i))
             for (i, e) in enumerate(exprs)]
 end
 
