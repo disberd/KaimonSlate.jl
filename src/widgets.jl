@@ -53,13 +53,12 @@ end
 # and a missing field must not drop the fields that are there. The deck template travels as its hash;
 # the bytes come from `deck_template_wire`.
 function extension_manifest_wire(m)
-    out = Dict{String,Any}("frontend" => Dict{String,Any}[], "assets" => Dict{String,Any}[],
-                           "imports" => Dict{String,Any}[], "fences" => String[])
-    out["frontend"] = Dict{String,Any}[Dict{String,Any}(
-        "id" => String(e.id), "js" => String(e.js), "esm" => e.esm, "kind" => String(e.kind))
-        for e in m.frontend]
-    out["assets"] = Dict{String,Any}[Dict{String,Any}(
-        "pkg" => String(e.pkg), "dir" => String(e.dir)) for e in m.assets]
+    out = Dict{String,Any}(
+        "frontend" => Dict{String,Any}[Dict{String,Any}(
+            "id" => String(e.id), "js" => String(e.js), "esm" => e.esm, "kind" => String(e.kind))
+            for e in m.frontend],
+        "assets" => Dict{String,Any}[Dict{String,Any}("pkg" => String(e.pkg), "dir" => String(e.dir)) for e in m.assets],
+        "imports" => Dict{String,Any}[], "fences" => String[])
     if hasproperty(m, :imports)
         out["imports"] = Dict{String,Any}[Dict{String,Any}(
             "spec" => String(e.spec), "url" => String(e.url)) for e in m.imports]
