@@ -762,7 +762,9 @@ function _typst_preamble_slides(title::AbstractString; syntax::AbstractString = 
     //   and a paragraph; two blocks take the larger of the two, as CSS margins collapse. A block has no
     //   space of its own, as a `div`; the blocks of markdown set theirs. A list has
     //   `text.paragraph-after` above it and `.6em` below it, as a live `ul`. A nested list has the item
-    //   spacing above and below it: Typst spaces a tight list so, and the live deck does the same.
+    //   spacing above and below it: Typst spaces a tight list so, and the live deck does the same. Its
+    //   text is `text.sublist-size` of the list around it. Each list sets that size as an absolute
+    //   length on the lists in it: a size in em would apply once for each list around a deep list.
     // - Headings take the sizes and the margins of the deck settings and the weights of the live deck
     //   (800, 750, 650). Typst sets a level-1 heading at 1.4em and a level-2 heading at 1.2em of the
     //   text around it, below any show rule, so those sizes divide by these factors. A level-2
@@ -792,6 +794,9 @@ function _typst_preamble_slides(title::AbstractString; syntax::AbstractString = 
         numbering: n => box(width: settings.text.list-indent - 0.5em, align(right, [#n.])))
       show list: set block(above: settings.text.paragraph-after, below: 0.6em)
       show enum: set block(above: settings.text.paragraph-after, below: 0.6em)
+      let sublist(it) = context { let s = settings.text.sublist-size.em * text.size; show list: set text(size: s); show enum: set text(size: s); it }
+      show list: sublist
+      show enum: sublist
       show grid: set block(above: settings.text.paragraph-after, below: settings.text.paragraph-after)
       show heading.where(level: 1): set text(size: settings.heading.h1 / 1.4, weight: 800)
       show heading.where(level: 2): set text(size: settings.heading.h2 / 1.2, weight: 750)

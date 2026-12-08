@@ -212,6 +212,8 @@ accent = "#e4002b"
 
 A length has the unit `u` (1/1920 of the slide width) or `em` (a multiple of the body text size). A key or value that fails a check shows a warning under the setting and in the export dialog, and Slate does not use it. `fit.text-floor` and `fit.figure-cap` set the text floor and the figure cap of the section above, and `fit.text` sets fixed text.
 
+`text.sublist-size` sets the text size of a nested list, in em of the list around it. With `sublist-size = "0.85em"`, a list in a list is 0.85 of its size, and a list one level deeper is 0.85 of that. The markers, the numbers and the item spacing follow the text. The default `"1em"` gives each level the body size.
+
 ### Block kinds
 
 Each kind of markdown block takes its look from the deck settings, on the live deck and in the PDF deck:

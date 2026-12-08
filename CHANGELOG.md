@@ -54,6 +54,8 @@ were written when they went out. They are marked.
   `auto` column takes the width of its content, and the numbers share the rest, as Typst `fr` columns. The fence also works around
   the markdown output of a code cell. An exporter gets the widths in the cell marks of the table. A count that is not the number of
   columns gives an outline and an export warning.
+- Deck setting `text.sublist-size` (default `"1em"`): the text size of a nested list, in em of the list around it, on the live deck
+  and the PDF deck. Each level takes the factor once more.
 
 ### Changed
 

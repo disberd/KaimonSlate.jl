@@ -40,6 +40,19 @@ include("slides_helpers.jl")
             @test w[1] < 0.9 * w[2]
         end
     end
+
+    # `text.sublist-size`: each nested list, bullets or numbers, is that factor of the list around it,
+    # so the third level is the factor squared. The top level keeps the body size.
+    @testset "the base PDF: text.sublist-size compounds on nested lists" begin
+        mark(k) = "<!--raw-typst #context [#metadata(text.size / 1pt) <$k>]-->"
+        nb = _mknb("#%% md id=l\n## List\n\nBody$(mark("p"))\n\n- top$(mark("l1"))\n  - nested$(mark("l2"))\n" *
+                   "    - third$(mark("l3"))\n      1. fourth$(mark("l4"))\n")
+        nb.report.meta["decksettings"] = "[text]\nsublist-size = \"0.8em\"\n"
+        _with_project(nb) do dir
+            p, l1, l2, l3, l4 = NS._typst_query(joinpath(dir, "doc.typ"), "selector(<p>).or(<l1>).or(<l2>).or(<l3>).or(<l4>)")
+            @test l1 ≈ p && l2 ≈ 0.8p && l3 ≈ 0.64p && l4 ≈ 0.512p
+        end
+    end
 end
 
 # `table.rule-width = "0u"` gives rows with no rule and no room for it, on the live deck and in the PDF.

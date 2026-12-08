@@ -31,6 +31,8 @@ surface = "slate.bg"
 ink = "#ff4d6d"
 
 # `list-marker` is the colour of the bullets of a list: a role name, a palette name or a colour.
+# `sublist-size` is the text size of a nested list, in em of the list around it: with "0.85em" a list in
+# a list is 0.85 of its size, and a list one level deeper is 0.85 of that.
 [text]
 font = ["Inter"]
 size = "34u"
@@ -39,6 +41,7 @@ paragraph-after = "0.55em"
 list-item-after = "0.28em"
 list-indent = "1.2em"
 list-marker = "accent"
+sublist-size = "1em"
 
 [heading]
 h1 = "2.6em"
