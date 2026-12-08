@@ -139,8 +139,7 @@ function _warm_component_figs!(nb::LiveNotebook, figs::_CompFigs, geo; theme::Ab
         progress === nothing || (try; progress(cid); catch; end)
         ctx = _figure_ctx(geo, cid, i)
         got = try
-            request_live_compfig(nb, cid, slot, theme; width = ctx.width, max_height = ctx.max_height, scale = ctx.scale,
-                                 text_size = ctx.text_size, roles = ctx.roles)
+            request_live_compfig(nb, cid, slot, theme, ctx)
         catch
             nothing
         end
