@@ -48,12 +48,13 @@ were written when they went out. They are marked.
   also in a grid cell. With no open tab, the export gives a warning that names the cells.
 - Deck setting `fit.text`: `"auto"` (the default) or `"fixed"`. With `"fixed"` the text scale is 1 on each slide of the live deck
   and the PDF deck, so the same kind of content has the same size on each slide. Figures and wide equations still get smaller.
-- A slide that does not fit at the text floor has a red edge round its body on the contact sheet and on the live deck when it is
-  not in full screen. Full screen, a capture and the deck print do not show it.
+- A slide that does not fit at the text floor has a red edge round its body on the contact sheet, also in a capture of the sheet, and
+  on the live deck in a window. Full screen (`f` or F11), a tab recording, an app, a capture of one slide, a video render and the
+  deck print do not show it.
 - A `::: {.table widths="auto 3 1 1"}` fence sets the column widths of the table in it, on the live deck and in the PDF deck: an
-  `auto` column takes the width of its content, and the numbers share the rest, as Typst `fr` columns. The fence also works around
-  the markdown output of a code cell. An exporter gets the widths in the cell marks of the table. A count that is not the number of
-  columns gives an outline and an export warning.
+  `auto` column takes the width of its content and does not wrap, and the numbers share the rest, as Typst `fr` columns. You can
+  also put the fence around the markdown output of a code cell. An exporter gets the widths in the cell marks of the table. A
+  count that is not the number of columns gives a dashed outline round the table and an export warning.
 - Deck setting `text.sublist-size` (default `"1em"`): the text size of a nested list, in em of the list around it, on the live deck
   and the PDF deck. Each level takes the factor once more.
 
@@ -79,7 +80,8 @@ were written when they went out. They are marked.
 - The PDF column gap is 56 u and code is 0.62 em (was 8.5 pt). Wide display math shrinks to 0.4.
 - On the live deck, a cell that held only the slide heading is not drawn. A markdown output of a code cell is at body size (was 0.7 em)
   and as wide as its column, as in the PDF deck (it had 12 px of padding at each side).
-- A slide that does not fit at the smallest text size gives a warning in the export dialog and the deck print.
+- A slide that does not fit at the text floor gives the warning "Slide N does not fit: its end runs past the page bottom." in the
+  export dialog and the deck print.
 - PDF body text is 34 u (was 19 pt), as live. The row gap is 48 u.
 - Inter 4.1 is the base font on both decks (the PDF used New Computer Modern). Slate ships it (OFL, 1.7 MB). The live base CSS reads the deck settings.
 - The slides PDF takes the Theme picker palette (`light`: Daylight, `dark`: Midnight). Text is no longer black.
@@ -110,6 +112,9 @@ were written when they went out. They are marked.
 - A missing image no longer stops the PDF export: the alt text shows, with an export warning. A cell error on a slide gives a warning.
 - An audio file from image syntax shows its controls.
 - A `{{ echart(…) }}` chart draws on the notebook page and the live deck at page load, not only after a theme change.
+- The PDF finds the block kinds of a markdown source before it drops the `:::` fence lines, as the live view does. So a block
+  next to a fence line keeps its kind: an image in a `::: step` is a figure, and an emphasis paragraph in a `::: step` is a caption.
+  The `:::` and `. . .` lines of a markdown output of a code cell no longer print as text.
 
 ## [2.4.0] - 2026-11-25
 

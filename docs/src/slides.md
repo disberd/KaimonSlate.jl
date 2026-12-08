@@ -179,22 +179,26 @@ the PDF deck:
 :::
 ```
 
-`widths` has one entry for each column. An `auto` column is as wide as its widest cell on one line.
-The numbers share the rest of the width in proportion, as Typst `fr` columns, and the table fills its
-column. So tables with the same `widths` have the same columns on each slide. At least one entry must
-be a number. A count that is not the number of columns, or an entry that is not `auto` or a number
-more than 0, gives an outline on the notebook page and a warning in the export dialog. Then the table
-keeps its usual widths, as it does on the notebook page, in the HTML export and in the document PDF.
+`widths` has one entry for each column. An `auto` column is as wide as its widest cell, and its cells
+do not wrap. The numbers share the rest of the width in proportion, as Typst `fr` columns, and the
+table fills its column. So tables with the same `widths` have the same columns on each slide. When the
+`auto` columns are wider than the table, the number columns get no width and the `auto` columns share
+the table width, as in Typst. At least one entry must be a number. A count that is not the number of
+columns, or an entry that is not `auto` or a number more than 0, gives a dashed outline round the table
+on the notebook page and a warning in the export dialog. Then the table keeps its usual widths, as it
+does on the notebook page, in the HTML export and in the document PDF.
 
-The fence also works around a table that a code cell returns with `Markdown.parse`. In that text, put
-an empty line after the opening fence line and before the closing one. Without them, Julia's Markdown
-reads the table as a paragraph.
+You can also put the fence around a table that a code cell returns with `Markdown.parse`. In that
+text, put an empty line after the opening fence line and before the closing one. Without them, Julia's
+Markdown reads the table as a paragraph.
 
 ### Tall slides
 
 A slide that is taller than its page gets smaller, on the live deck and in the PDF deck. The text and the figures share the shrink. The text goes down to 0.62 of its size. At text scale `s`, a figure keeps at least `(1 + s) / 2` of its full size. Every figure, charts included, is at most 0.7 of the slide height.
 
-A slide that does not fit at 0.62 runs past the bottom of the page. The export dialog shows a warning for each such slide, and the PDF is written all the same. On the contact sheet (`?deck=sheet`) and on the live deck when it is not in full screen, such a slide has a red edge round its body. Full screen, a capture and the print do not show the edge.
+A slide that does not fit at the text floor (0.62) runs past the bottom of the page. The export dialog shows a warning for each such slide, and the PDF is written all the same.
+
+On the contact sheet (`?deck=sheet`), such a slide has a red edge round its body and a red number, also in a capture of the sheet. The live deck shows the red edge only in a window. It does not show it in full screen (`f` or the browser's F11), while the tab records, in an app, in a capture of one slide, in a video render or in the print. So an audience sees the edge when you share a window that shows the deck. To hide it, present in full screen.
 
 To give the same kind of content the same size on each slide, set `fit.text = "fixed"` in the deck settings. Then the text scale is 1 on each slide, on the live deck and in the PDF deck, and `fit.text-floor` has no effect. Figures still get smaller, and a display equation that is wider than its column still gets smaller. A slide that does not fit at full size runs past the bottom of the page and gives the same warning.
 
@@ -495,7 +499,7 @@ shows, so it is a raster image. Theme picks the palette, and the Typst options d
 size follows the notebook's **Slide aspect ratio**: 1920 × 1080 px at 16:9, 1920 × 1200 px at 16:10,
 1440 × 1080 px at 4:3.
 
-The print warns about each slide that does not fit at the smallest text size, as the PDF deck does.
+The print warns about each slide that does not fit at the text floor, as the PDF deck does.
 It needs a Chrome-family browser on the hub's machine: Chrome, Chromium, Edge or Brave, found in
 the usual install places or on the `PATH`, or the one `KAIMONSLATE_CHROME` names. The same browser
 renders a deck video and the slide views an agent asks for. Without one, the layout is listed but
