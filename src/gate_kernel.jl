@@ -2366,14 +2366,8 @@ function get_deck_template(k::GateKernel, ::Report)
     return _decode_deck_template(res)
 end
 get_deck_template(::Kernel, ::Report) = nothing
-# In-process: the package registered the template in THIS process, so the registry is a direct read.
-function get_deck_template(::InProcessKernel, ::Report)
-    isdefined(SlateExtensionsBase, :deck_template) || return nothing
-    t = Base.invokelatest(SlateExtensionsBase.deck_template)
-    t === nothing && return nothing
-    return (; hash = t.hash, source = t.source, settings = hasproperty(t, :settings) ? t.settings : "",
-            files = copy(t.files), body_width = hasproperty(t, :body_width) ? t.body_width : nothing)
-end
+# In-process: the package registered the template in THIS process, so the wire form is built here.
+get_deck_template(::InProcessKernel, ::Report) = _decode_deck_template(deck_template_wire())
 
 # Filesystem coordinates for a self-contained export (active project dir + path-dep sources).
 function bundle_info(k::GateKernel, report::Report)
