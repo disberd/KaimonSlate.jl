@@ -733,7 +733,6 @@
     const charts = _slideCharts();
     const u = parseFloat(slide.style.getPropertyValue('--u')) || 1;
     for (const c of charts) { _presentChart(c.inst, u); _ghostStart(c.inst); }
-    _fitMath(body);
     if (_fitBody(body, charts)) body.classList.add('scroll');
   }
   // The fit parameters of a slide, from the custom properties of the slide (`_fitSettings`). `textFloor`
@@ -807,6 +806,7 @@
   function _fitBody(body, charts) {
     const slide = body.parentNode;
     _fitSettings(slide);
+    _fitMath(body);
     const capH = FIT.figCap * slide.clientHeight;
     const figs = [...body.querySelectorAll('.slidefig, :is(.output, .md, .snap) :is(img, video)')]
       .filter(e => !e.closest('.slidefig > *') && getComputedStyle(e).position !== 'absolute');
@@ -1637,8 +1637,6 @@
   function _fitPreview(slide) {
     const body = slide.querySelector('.slide-body');
     slide.style.setProperty('--shrink', 1);
-    _fitSettings(slide);
-    _fitMath(body);
     const host = slide.parentNode;
     if (_fitBody(body, [])) host.dataset.atFloor = '1'; else delete host.dataset.atFloor;
   }
