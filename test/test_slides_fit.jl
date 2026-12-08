@@ -66,20 +66,25 @@ include("slides_helpers.jl")
         @test cap43 ≈ 0.7 atol = 0.01
     end
 
-    # `fit.text = "fixed"`: a slide that is taller than the page keeps text scale 1 and is at the floor.
-    # With "auto" the same slide gets smaller and fits.
-    @testset "fixed text keeps the text scale at 1 in the PDF" begin
+    # `fit.text = "fixed"`: a slide of text that is taller than the page keeps text scale 1 and is at the
+    # floor. With "auto" the same slide gets smaller and fits. A slide with a tall picture still fits
+    # with fixed text: the figure gets smaller.
+    @testset "fixed text keeps the text scale at 1 in the PDF; figures still shrink" begin
         lines = join(("Line $i of a slide that is taller than the page." for i in 1:14), "\n\n")
-        function fitrec(set)
-            nb = _mknb("#%% md id=a\n## Tall\n\n$lines\n")
+        tall = """<svg xmlns="http://www.w3.org/2000/svg" width="300" height="900"><rect width="300" height="900" fill="#38c"/></svg>"""
+        function fitrecs(set)
+            nb = _assetnb("#%% md id=a\n## Tall\n\n$lines\n\n#%% md id=b\n## Figure\n\nOne line.\n\nTwo lines.\n\n" *
+                          "Three lines.\n\n![](tall.svg)\n", "tall.svg" => tall)
             nb.report.meta["decksettings"] = set
             _with_project(nb) do dir
-                only(r for r in NS._typst_query(joinpath(dir, "doc.typ"), "<slate>") if r isa AbstractDict && r["kind"] == "fit")
+                recs = [r for r in NS._typst_query(joinpath(dir, "doc.typ"), "<slate>") if r isa AbstractDict && r["kind"] == "fit"]
+                sort(recs; by = r -> r["slide"])
             end
         end
-        fixed, auto = fitrec("[fit]\ntext = \"fixed\"\n"), fitrec("")
+        (fixed, fig), (auto, _) = fitrecs("[fit]\ntext = \"fixed\"\n"), fitrecs("")
         @test fixed["s"] == 1 && fixed["at_floor"]
         @test auto["s"] < 1 && !auto["at_floor"]
+        @test fig["s"] == 1 && fig["f"] < 1 && !fig["at_floor"]
     end
 end
 

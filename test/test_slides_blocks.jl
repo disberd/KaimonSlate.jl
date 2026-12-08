@@ -134,7 +134,19 @@ include("slides_helpers.jl")
             NS._typst_run("query", joinpath(dir, "doc.typ"), ["table", "--field", "columns"]; out)
             cols = JSON.parse(String(take!(out)))
             @test ["auto", "3fr", "1fr"] in cols && ["1fr", "auto", "2fr"] in cols
+            # Cell b keeps the base column widths: the base rule rebuilds its table with `fr` columns only.
+            @test count(c -> length(c) == 3 && all(endswith("fr"), c), cols) == 1
         end
         @test count(w -> startswith(w, "Cell b:") && occursin("has 2 entries", w), warns) == 1
+    end
+
+    # The slides PDF finds the block kinds before it drops the fence lines, as the live view does: an
+    # image in each of two `::: step` fences is two figures, not one paragraph of two inline images.
+    @testset "an image in a ::: step fence is a figure in the slides PDF" begin
+        svg = """<svg xmlns="http://www.w3.org/2000/svg" width="300" height="100"/>"""
+        nb = _assetnb("#%% md id=a\n## A\n\n::: step\n![a](a.svg)\n:::\n::: step\n![b](b.svg)\n:::\n", "a.svg" => svg, "b.svg" => svg)
+        _with_project(nb) do dir
+            @test count(r"#blk\(\d+, \"figure\"", read(joinpath(dir, "doc.typ"), String)) == 2
+        end
     end
 end

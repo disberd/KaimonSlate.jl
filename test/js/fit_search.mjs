@@ -65,5 +65,14 @@ ok(r.atFloor && r.f === 1, 'at the floor, figures that gain nothing keep full si
 r = _fitSearch(beside(1200, 500, 900));
 ok(r.s < 1 && r.f === 1 && !r.atFloor, 'a figure beside a taller column of text keeps full size: ' + JSON.stringify(r));
 
+// Fixed text (`fit.text = "fixed"`) is a text floor of 1: the text keeps full size, the figures still
+// get smaller, and a slide that its figures cannot save is at the floor.
+props['--deck-fit-text-floor'] = '1';
+_fitSettings({});
+r = _fitSearch(stacked(600, 600, 900));
+ok(r.s === 1 && r.f < 1 && r.f >= FIT.figFloor && !r.atFloor, 'with fixed text the figures shrink: ' + JSON.stringify(r));
+r = _fitSearch(stacked(1000, 300, 900));
+ok(r.s === 1 && r.atFloor, 'with fixed text a slide of too much text is at the floor: ' + JSON.stringify(r));
+
 if (bad) process.exit(1);
 console.log('fit_search: ok');
