@@ -18,7 +18,7 @@ were written when they went out. They are marked.
   carries a hash, and the hub asks the worker for the bytes only when the hash changes. The PDF deck export puts the template source
   after the default preamble, so a `#let slide` replaces the default.
   The template files go into the Typst project, and a `fonts` directory gets `--font-path`. The export refuses a template file that has
-  the name of a file that Slate writes (`doc.typ`, `media.json`, `code-dark.tmTheme`).
+  the name of a file that Slate writes (`doc.typ`, `deck-settings.typ`, `media.json`, `code-dark.tmTheme`).
 - Deck settings: one set of content values for the live deck and the PDF deck. The base file
   `src/assets/deck-settings.toml` lists every key. A template adds a partial file with `provide_deck_template!(…; settings)`,
   and the notebook setting **Deck settings (TOML)** (`decksettings`) adds a second. The hub merges the layers key by key.
