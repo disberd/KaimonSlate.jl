@@ -36,6 +36,7 @@ _deck_base_owned(g, k) = g in _DECK_BASE_GROUPS || "$g.$k" in _DECK_BASE_KEYS
 # Keys whose value is one word of a fixed list.
 _deck_choices(g, k) = g == "code" && k == "syntax" ? ("auto", "light", "dark") :
                       g == "figures" && k == "slate-palette" ? ("", sort!(collect(keys(ReportEngine.SLATE_PALETTES)))...) :
+                      g == "fit" && k == "text" ? ("auto", "fixed") :
                       nothing
 
 const _DECK_LENGTH_RE = r"^(-?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+))([a-z%]*)$"
@@ -272,6 +273,8 @@ function deck_settings(template::AbstractString, notebook::AbstractString)
     _deck_merge!(s, base, template, "deck template", warns)
     _deck_merge!(s, base, notebook, "notebook", warns)
     s["grid"]["gap"] === nothing && (s["grid"]["gap"] = s["columns"]["gap"])
+    # Fixed text: the fit keeps the text scale at 1. The live deck and the slides PDF read the floor only.
+    s["fit"]["text"] == "fixed" && (s["fit"]["text-floor"] = 1.0)
     _deck_check_surface!(s, warns)
     r = (; values = s, warnings = warns)
     lock(_DECK_LOCK) do
@@ -367,8 +370,8 @@ const _FIT_MATH_FLOOR = 0.4
 
 The live deck's CSS for the merged settings `s` (the `values` of [`deck_settings`](@ref)): one custom
 property per value, in `:where(…)` rules (specificity zero), so that a package's CSS overrides them.
-A key whose value is a word of a fixed list (`code.syntax`, `figures.slate-palette`) has no property:
-Julia reads it. Each admonition category that sets a value has one more rule, on its
+A key whose value is a word of a fixed list (`code.syntax`, `figures.slate-palette`, `fit.text`) has no
+property: Julia reads it. Each admonition category that sets a value has one more rule, on its
 `<slate-admonition>` element: it gives the `--deck-admonition-*` properties the values of the category.
 The slide rule also holds the two fixed floors of the fit (`--deck-fit-figure-floor`,
 `--deck-fit-math-floor`).

@@ -46,6 +46,8 @@ were written when they went out. They are marked.
   fill. The exporter deck value gets `"cells"` and a block `"path"`.
 - A `{{ echart(…) }}` value goes into the PDF deck and an exporter: the open tab draws the SVG at the width of its column,
   also in a grid cell. With no open tab, the export gives a warning that names the cells.
+- Deck setting `fit.text`: `"auto"` (the default) or `"fixed"`. With `"fixed"` the text scale is 1 on each slide of the live deck
+  and the PDF deck, so the same kind of content has the same size on each slide. Figures and wide equations still get smaller.
 
 ### Changed
 

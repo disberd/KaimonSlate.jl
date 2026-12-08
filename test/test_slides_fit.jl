@@ -65,6 +65,22 @@ include("slides_helpers.jl")
         @test fit43[2]["size"] ≈ fit[2]["size"] && fit43[2]["s"] == 1
         @test cap43 ≈ 0.7 atol = 0.01
     end
+
+    # `fit.text = "fixed"`: a slide that is taller than the page keeps text scale 1 and is at the floor.
+    # With "auto" the same slide gets smaller and fits.
+    @testset "fixed text keeps the text scale at 1 in the PDF" begin
+        lines = join(("Line $i of a slide that is taller than the page." for i in 1:14), "\n\n")
+        function fitrec(set)
+            nb = _mknb("#%% md id=a\n## Tall\n\n$lines\n")
+            nb.report.meta["decksettings"] = set
+            _with_project(nb) do dir
+                only(r for r in NS._typst_query(joinpath(dir, "doc.typ"), "<slate>") if r isa AbstractDict && r["kind"] == "fit")
+            end
+        end
+        fixed, auto = fitrec("[fit]\ntext = \"fixed\"\n"), fitrec("")
+        @test fixed["s"] == 1 && fixed["at_floor"]
+        @test auto["s"] < 1 && !auto["at_floor"]
+    end
 end
 
 @testset "deck lengths: em for text, the slide unit for geometry" begin

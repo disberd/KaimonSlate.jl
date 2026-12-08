@@ -85,6 +85,17 @@ include("slides_helpers.jl")
         r = NS.deck_settings("", "[fit]\ntext-floor = 1\n[columns]\ngap = \"0u\"\n")
         @test isempty(r.warnings)
 
+        # `fit.text` is "auto" or "fixed". Fixed text puts the text floor at 1 on the live deck and in the
+        # PDF settings, whatever `text-floor` says. Another word warns and the base value stays. A deck
+        # template that sets it gets the base key warning.
+        r = NS.deck_settings("", "[fit]\ntext = \"fixed\"\ntext-floor = 0.5\n")
+        @test isempty(r.warnings) && r.values["fit"]["text-floor"] == 1
+        @test occursin("--deck-fit-text-floor: 1;", NS.deck_settings_css(r.values))
+        @test occursin(r"\"text-floor\": 1[,)]", NS.deck_settings_typ(r.values; ratio = "16:9", palette = "midnight"))
+        r = NS.deck_settings("", "[fit]\ntext = \"fix\"\n")
+        @test wpath(r, "fit.text") == 1 && r.values == base.values
+        @test wpath(NS.deck_settings("[fit]\ntext = \"fixed\"\n", ""), "fit.text") == 1
+
         # A wrong colour word from the notebook keeps the template's value.
         r = NS.deck_settings("[caption]\ncolor = \"#123456\"\n", "[caption]\ncolor = \"typo\"\n")
         @test wpath(r, "caption.color") == 1 && r.values["caption"]["color"] == "#123456"
@@ -166,7 +177,7 @@ include("slides_helpers.jl")
         s = NS.deck_settings("", "").values
         css = NS.deck_settings_css(s)
         typ = NS.deck_settings_typ(s; ratio = "16:9", palette = "midnight")
-        julia = ("code.syntax", "figures.slate-palette")
+        julia = ("code.syntax", "figures.slate-palette", "fit.text")
         keys_ = ["$g.$k" for (g, d) in s for (k, v) in d if g != "palette" && !(v isa AbstractDict)]
         @test length(keys_) > 50 && "table.rule-width" in keys_
         checked = filter(!in(julia), keys_)

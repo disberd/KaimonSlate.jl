@@ -172,6 +172,8 @@ A slide that is taller than its page gets smaller, on the live deck and in the P
 
 A slide that does not fit at 0.62 runs past the bottom of the page. The export dialog shows a warning for each such slide, and the PDF is written all the same.
 
+To give the same kind of content the same size on each slide, set `fit.text = "fixed"` in the deck settings. Then the text scale is 1 on each slide, on the live deck and in the PDF deck, and `fit.text-floor` has no effect. Figures still get smaller, and a display equation that is wider than its column still gets smaller. A slide that does not fit at full size runs past the bottom of the page and gives the same warning.
+
 ### Deck settings
 
 The notebook setting **Deck settings (TOML)** holds a partial TOML file. Find it in **☰ → ⚙ Settings → This notebook**, with the key `decksettings`. It changes the text size, the colours, the paint of blocks, and the spacing of the deck. A key that you leave out keeps its value from the deck template, or else from the base file `deck-settings.toml`. This example makes the body text smaller and the accent colour red:
@@ -184,7 +186,7 @@ size = "30u"
 accent = "#e4002b"
 ```
 
-A length has the unit `u` (1/1920 of the slide width) or `em` (a multiple of the body text size). A key or value that fails a check shows a warning under the setting and in the export dialog, and Slate does not use it. `fit.text-floor` and `fit.figure-cap` set the text floor and the figure cap of the section above.
+A length has the unit `u` (1/1920 of the slide width) or `em` (a multiple of the body text size). A key or value that fails a check shows a warning under the setting and in the export dialog, and Slate does not use it. `fit.text-floor` and `fit.figure-cap` set the text floor and the figure cap of the section above, and `fit.text` sets fixed text.
 
 ### Block kinds
 
