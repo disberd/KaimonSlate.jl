@@ -1122,6 +1122,22 @@ function create_tools(GateTool::Type)
         return (nb, "")
     end
 
+    # Write the bytes of an export to `path`, or to the per-user temp directory when `path` is empty.
+    # The default directory is per user: a fixed name under the shared `tempdir()` belongs to whoever
+    # creates it first, and everyone after gets EACCES. An explicit `path` is used as given.
+    # Returns `(out, nothing)`, or `(out, message)` when the write fails; `what` starts the message.
+    function _write_export(nb, path, bytes, ext, what)
+        out = isempty(path) ?
+            joinpath(tempdir(), "slate-export-" * ReportEngine._slate_user_tag(), NotebookServer._download_name(nb, ext)) :
+            String(path)
+        try
+            mkpath(dirname(out)); write(out, bytes)
+        catch e
+            return out, "$what ($(length(bytes)) bytes) but writing to $out failed: " * sprint(showerror, e)
+        end
+        return out, nothing
+    end
+
     """
         run_on(notebook::String, host::String, scope::String) -> String
 
@@ -3595,13 +3611,8 @@ function create_tools(GateTool::Type)
         # Per-user default directory, for the same reason the worker logs are: a fixed name under the
         # shared unix `tempdir()` belongs to whoever creates it first, and everyone after them gets
         # EACCES on the write. An explicit `path` is the caller's business and is used as given.
-        out = isempty(path) ? joinpath(tempdir(), "slate-export-" * ReportEngine._slate_user_tag(),
-                  replace(splitext(basename(nb.path))[1], r"[^A-Za-z0-9_.-]" => "_") * ".pdf") : String(path)
-        try
-            mkpath(dirname(out)); write(out, pdf)
-        catch e
-            return "PDF rendered ($(length(pdf)) bytes) but writing to $out failed: " * sprint(showerror, e)
-        end
+        out, werr = _write_export(nb, path, pdf, ".pdf", "PDF rendered")
+        werr === nothing || return werr
         warn = notab ? "\n⚠ $htmlcells cell(s) render as HTML (a record grid, a custom card). No " *
                        "browser tab is open, so they fell back to plain text — the PDF is complete " *
                        "but those cells are not what the page shows. Open the notebook in a browser " *
@@ -3634,13 +3645,8 @@ function create_tools(GateTool::Type)
             return "No exporter named \"$format\". " *
                    (isempty(names) ? "The packages of this notebook register none." : "Registered: " * join(names, ", ") * ".")
         end
-        out = isempty(path) ? joinpath(tempdir(), "slate-export-" * ReportEngine._slate_user_tag(),
-                  replace(splitext(basename(nb.path))[1], r"[^A-Za-z0-9_.-]" => "_") * "." * r.exporter.ext) : String(path)
-        try
-            mkpath(dirname(out)); write(out, r.bytes)
-        catch e
-            return "Exported $(length(r.bytes)) bytes but writing to $out failed: " * sprint(showerror, e)
-        end
+        out, werr = _write_export(nb, path, r.bytes, "." * r.exporter.ext, "Exported")
+        werr === nothing || return werr
         warn = isempty(r.warnings) ? "" : "\nExport warnings (the file is complete):" * join(("\n⚠ " * w for w in r.warnings))
         return "Wrote $(length(r.bytes)) bytes → $out" * warn
     end
