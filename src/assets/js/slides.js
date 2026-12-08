@@ -1380,7 +1380,7 @@
     deck.style.display = '';
     deck.dataset.style = _deckStyle();
     _mountSlide(D.idx);
-    if (window._syncChartPalette) window._syncChartPalette();   // the charts take the deck's figure palette
+    window._syncChartPalette();   // the charts take the deck's figure palette
     // The deck font can come in after the first fit (`font-display: swap`): fit again once it is in.
     document.fonts.ready.then(() => { if (D.open) _relayout(); });
     _emit('enter');
@@ -1405,7 +1405,7 @@
     if (D.laser) deckLaser();
     if (D.draw) deckDraw();
     document.body.classList.remove('presenting');
-    if (window._syncChartPalette) window._syncChartPalette();   // the charts go back to the UI theme
+    window._syncChartPalette();   // the charts go back to the UI theme
     const deck = document.getElementById('deck');
     if (deck) { deck.style.display = 'none'; deck.classList.remove('black-on'); }
     if (D.fs && document.exitFullscreen) { try { document.exitFullscreen(); } catch (e) {} D.fs = false; }
@@ -1881,7 +1881,7 @@
   // charts in the deck's figure palette (core.js `_syncChartPalette`). The state can come in before
   // this file runs, so the palette is synced here too.
   window._onDeck = () => D.open || !!DECK_AT || IS_PRESENTER;
-  if (window._syncChartPalette) window._syncChartPalette();
+  window._syncChartPalette();
   if (DECK_AT && !IS_PRESENTER) {
     const q = new URLSearchParams(location.search);
     if (q.get('shot') === '1') document.documentElement.classList.add('deck-shot');
