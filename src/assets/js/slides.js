@@ -685,8 +685,7 @@
   // The chart of the code cell `cellId` as SVG for a slides export: the size and the slide styling
   // that the deck gives it at figure scale 1 (`_fitBody`). That is its natural size scaled to fill
   // `width` px, the width of its column, and at most `height` px, the figure cap. '' when the cell
-  // has no chart on this page. The export checks that this function exists, so a tab that loaded an
-  // older page is told apart from a tab with no chart.
+  // has no chart on this page.
   window._renderSlideChartSvg = function (cellId, themeName, width, height) {
     const cells = ((window.__slateState || window.nbState || {}).cells) || [];
     const cell = cells.find(c => c.id === cellId);

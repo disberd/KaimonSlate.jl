@@ -95,8 +95,7 @@ end
     # data table of a slide (`_typst_table`).
     # It does not cover deck rules under other selectors (`.slide-title`, `.slide-body`,
     # `.deck-sheet`, `.cell.role-title`), the notebook rules that reach into a slide, or template
-    # CSS: the parity run (`parity.mjs`) catches what leaks from those. Markdown image sizes that the
-    # author writes (`mdlen`) stay as written.
+    # CSS. Markdown image sizes that the author writes (`mdlen`) stay as written.
     abslen = r"(?<![\w.])\d*\.?\d+(px|pt|mm|rem)\b"
     css = replace(read(joinpath(@__DIR__, "..", "src", "assets", "notebook.css"), String), r"/\*.*?\*/"s => "")
     rules = [m for m in eachmatch(r"(?:^|(?<=[{}]))\s*([^{}@]+?)\s*\{([^{}]*)\}", css) if startswith(m[1], ".deck-slide")]

@@ -155,8 +155,7 @@ window._renderChartSvg = function (cellId, themeName) {
 // The chart `index` (from 0) of the `{{ }}` values of the markdown cell `cellId`, as SVG at `width` ×
 // `height` px: the column of the chart in the export. A height that the chart sets (`height=`) stays.
 // With `present`, the chart has the slide styling of the live deck at `--u` 1 (slides.js
-// `_deckChartOpts`). The export checks that this function exists, so a tab that loaded an older page
-// is told apart from a tab with no chart.
+// `_deckChartOpts`).
 window._renderInterpChartSvg = function (cellId, themeName, index, width, height, present) {
   const cells = ((window.__slateState || window.nbState || {}).cells) || [];
   const cell = cells.find(c => c.id === cellId);
