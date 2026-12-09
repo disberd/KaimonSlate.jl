@@ -3673,10 +3673,9 @@ function _build_slides_project(nb::LiveNotebook; theme::AbstractString = "dark",
             parts = Any[(f.cell, f.src, f.interpbase) for f in frags]
             sl.title === nothing || pushfirst!(parts, (bycell[sl.title.cell], sl.title.text, sl.title.interpbase))
             _error_warnings!(warnings, si, parts)
-            (isempty(frags) && isempty(titles[si])) && continue
-            args = filter(!isempty, [sl.layout === nothing ? "" : "layout: \"$(_typ_str(sl.layout))\"", titles[si]])
-            print(io, isempty(args) ? "#slide[\n" : "#slide($(join(args, ", ")))[\n")
-            push!(plan.pages, si)
+            # A slide with no title and nothing to draw has no page. An example is a code cell with no
+            # output right after the `title` cell: the live deck shows it on the cover.
+            body = IOBuffer()
             # Each side-by-side row of the model is one `slidecols` call with a column per fragment. Rows
             # that print something have the gap between cells of the live deck between them.
             gap = false
@@ -3699,10 +3698,15 @@ function _build_slides_project(nb::LiveNotebook; theme::AbstractString = "dark",
                                      align = any(fi -> is_prose(frags[fi].cell.kind), fis) ? "horizon" : nothing, row = true)
                 out = String(take!(rio))
                 isempty(strip(out)) && continue       # a cell that draws nothing (no output) has no gap
-                gap && print(io, "#cellgap\n")
+                gap && print(body, "#cellgap\n")
                 gap = true
-                print(io, out)
+                print(body, out)
             end
+            (position(body) == 0 && isempty(titles[si])) && continue
+            args = filter(!isempty, [sl.layout === nothing ? "" : "layout: \"$(_typ_str(sl.layout))\"", titles[si]])
+            print(io, isempty(args) ? "#slide[\n" : "#slide($(join(args, ", ")))[\n")
+            push!(plan.pages, si)
+            write(io, take!(body))
             print(io, "]\n\n")
         end
         # References slide — `:bibliography` cells rendered via Typst's CSL engine.

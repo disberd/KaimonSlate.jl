@@ -100,6 +100,14 @@ include("slides_helpers.jl")
         _with_project(_mknb("#%% md id=t title\n# Doc\n\n#%% md id=a\n## One\n")) do dir
             @test occursin("#slide(layout: \"title\", metablock(", read(joinpath(dir, "doc.typ"), String))
         end
+        # A code cell with no output after the `title` cell gives no blank page after the cover
+        plan = NS._SlidePlan()
+        _with_project(_mknb("#%% md id=t title\n# Doc\n\n#%% code id=setup\nx = 1\n\n#%% md id=a\n## One\n"); plan) do dir
+            doc = read(joinpath(dir, "doc.typ"), String)
+            pages = doc[findfirst("#slide(layout: \"title\"", doc)[1]:end]     # after the preamble
+            @test count("#slide(", pages) + count("#slide[", pages) == 2   # the cover and "One"
+            @test length(plan.pages) == 2
+        end
     end
 
     @testset "slides project: columns" begin

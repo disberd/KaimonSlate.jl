@@ -115,6 +115,8 @@ were written when they went out. They are marked.
 - The PDF finds the block kinds of a markdown source before it drops the `:::` fence lines, as the live view does. So a block
   next to a fence line keeps its kind: an image in a `::: step` is a figure, and an emphasis paragraph in a `::: step` is a caption.
   The `:::` and `. . .` lines of a markdown output of a code cell no longer print as text.
+- A code cell with no output right after the `title` cell no longer gives a blank page after the cover in the PDF deck and an
+  exporter. A slide with no title and nothing to draw has no page.
 
 ## [2.4.0] - 2026-11-25
 
