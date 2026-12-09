@@ -8,8 +8,8 @@
 # Value forms:
 # - A length is a string with a unit: "18u" (slide unit, 1/1920 of the slide width at 16:9) or
 #   "0.55em" (of the body text). This file fixes the unit of each key. A value with another unit is
-#   dropped with a warning. A length is from 0 to 10000; `text.size` is more than 0.
-# - A ratio is a plain number. A line height is from 0.5 to 4; a `fit` value is more than 0 and at most 1.
+#   dropped with a warning. A length is from 0 to 10000; `text.size` and `text.sublist-size` are more than 0.
+# - A ratio is a plain number. A line height is from 0.5 to 4; a `fit` number is more than 0 and at most 1.
 # - A colour is a hex value ("#003247"), a name from [palette], a role name from [roles], or
 #   "slate.<name>": a colour of the Slate palette in force (bg, bg2, bg3, border, text, strong, dim,
 #   accent, green, red, gold, orange, purple, teal). A role is a hex value, a palette name or a "slate." name.
@@ -31,6 +31,8 @@ surface = "slate.bg"
 ink = "#ff4d6d"
 
 # `list-marker` is the colour of the bullets of a list: a role name, a palette name or a colour.
+# `sublist-size` is the text size of a nested list, in em of the list around it: with "0.85em" a list in
+# a list is 0.85 of its size, and a list one level deeper is 0.85 of that.
 [text]
 font = ["Inter"]
 size = "34u"
@@ -39,6 +41,7 @@ paragraph-after = "0.55em"
 list-item-after = "0.28em"
 list-indent = "1.2em"
 list-marker = "accent"
+sublist-size = "1em"
 
 [heading]
 h1 = "2.6em"
@@ -127,10 +130,12 @@ radius = "10u"
 slate-palette = ""
 
 # The fit sets the text scale between `text-floor` and 1. A figure is at most `figure-cap` of the slide
-# height.
+# height. `text` is "auto" (the fit sets the text scale of each slide) or "fixed" (the text scale is 1 on
+# each slide and `text-floor` has no effect; the figures and wide equations still get smaller).
 [fit]
 text-floor = 0.62
 figure-cap = 0.7
+text = "auto"
 
 # `gap` is the gap between the columns of a `:::: columns` block, `row-gap` the gap between the cells of
 # a row of cells.

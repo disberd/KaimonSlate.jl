@@ -3165,6 +3165,22 @@ body.presenting { overflow: hidden; }
   font-size: calc(var(--u) * 20); color: var(--deck-dim); font-variant-numeric: tabular-nums; opacity: .7; }
 .deck-slide[data-layout="title"] .slide-num, .deck-slide[data-layout="section"] .slide-num,
 .deck-slide[data-layout="cover"] .slide-num { display: none; }
+/* Marks for the author on the deck. They must not reach an audience, so the deck shows them only in a
+   window: not in full screen (the deck element or the browser, F11), not while the tab records, not in
+   an app, and not in a capture of one slide or a video render.
+   - A slide that does not fit at the text floor (`.scroll`) has a red edge round its body.
+   - A table whose `widths` do not fit it (`data-warn`, block_kinds.jl) has the dashed outline of a
+     render warning, as on the notebook page.
+   The contact sheet always marks a slide at the floor (`data-at-floor`), also in a capture of the
+   sheet, and its number is red there. The print has no mark. */
+@media not all and (display-mode: fullscreen) {
+  html:not(.deck-shot, .deck-render) body:not(.deck-recording, .app) .deck:not(:fullscreen) .slide-body.scroll {
+    outline: 3px solid #e5484d; outline-offset: -3px; }
+  html:not(.deck-shot, .deck-render) body:not(.deck-recording, .app) .deck:not(:fullscreen) slate-table[data-warn] > table {
+    outline: 2px dashed var(--amber, #d6a340); outline-offset: 3px; }
+}
+body:not(.app) .deck-sheet-cell[data-at-floor] .slide-body { outline: 3px solid #e5484d; outline-offset: -3px; }
+body:not(.app) .deck-sheet-cell[data-at-floor] .deck-sheet-n { background: #e5484d; }
 
 /* `?deck=…&shot=1`: a capture of the slide alone. */
 html.deck-shot .deck-hud, html.deck-shot .deck-edge, html.deck-shot .deck-progress,
@@ -3223,8 +3239,10 @@ html.deck-print-mode, html.deck-print-mode body { background: var(--deck-print-u
 .deck-slide .output { max-height: none !important; font-size: .7em; }
 /* A markdown output is prose: body size, as in the PDF deck. A `Markdown.MD` value renders as
    `.disp.md`; `.markdown` is Julia's HTML of markdown inside another HTML output. A markdown output,
-   also a `{{ }}` value in a markdown cell, has no padding of its own. */
+   also a `{{ }}` value in a markdown cell, has no padding of its own: it is as wide as its column, as
+   in the PDF deck. */
 .deck-slide .output:has(> .dispwrap > .disp.md, > .dispwrap > .disp > .markdown) { font-size: 1em; }
+.deck-slide .output > .dispwrap:has(> .disp.md, > .disp > .markdown) { padding-inline: 0; }
 .deck-slide .slide-body .disp.md { padding: 0; }
 /* A cell that held only the slide's heading is empty once the heading is in `.slide-title`. */
 .deck-slide .slide-body > .cell.md:not(:has(> .md > *)) { display: none; }
@@ -3267,8 +3285,9 @@ html.deck-print-mode, html.deck-print-mode body { background: var(--deck-print-u
 .deck-slide :is(.md, .markdown) p { margin: 0 0 var(--deck-text-paragraph-after); }
 .deck-slide :is(.md, .markdown) :is(ul, ol) { margin: .2em 0 .6em; padding-left: var(--deck-text-list-indent); }
 .deck-slide :is(.md, .markdown) li { margin: var(--deck-text-list-item-after) 0; }
-/* A nested list has the item spacing above and below it, as in the slides PDF. */
-.deck-slide :is(.md, .markdown) li > :is(ul, ol) { margin: 0; }
+/* A nested list has the item spacing above and below it, as in the slides PDF. Its text is
+   `text.sublist-size` of the list around it, so each level takes the factor once more. */
+.deck-slide :is(.md, .markdown) li > :is(ul, ol) { margin: 0; font-size: var(--deck-text-sublist-size); }
 /* A loose list puts each item in a paragraph: the item margin is the spacing, as in a tight list. */
 .deck-slide :is(.md, .markdown) li > p { margin: 0; }
 .deck-slide .md li::marker { color: var(--deck-text-list-marker); }
@@ -3347,6 +3366,14 @@ html.deck-print-mode, html.deck-print-mode body { background: var(--deck-print-u
 .deck-slide :is(.md, .markdown) th { padding-block: var(--deck-table-header-pad-y); background: var(--deck-table-header-fill);
   color: var(--deck-table-header-color); }
 .deck-slide :is(.md, .markdown) tbody tr:nth-child(even) td { background: var(--deck-table-stripe-fill); }
+/* A table with `widths` (`<slate-table widths>`) has fixed columns, as wide as slides.js `_tableWidths`
+   gives them in `--w`. `tw-measure` lays it out at its content width for one measure. */
+.deck-slide :is(.md, .markdown) slate-table[widths] > table { table-layout: fixed; width: 100%; }
+.deck-slide :is(.md, .markdown) slate-table[widths] col { width: var(--w); }
+.deck-slide :is(.md, .markdown) slate-table[widths] > table.tw-measure { table-layout: auto; width: max-content; min-width: 0; }
+.deck-slide :is(.md, .markdown) slate-table[widths] > table.tw-measure col { width: auto; }
+/* A cell of an `auto` column that keeps its content width does not wrap (`_tableCols`). */
+.deck-slide :is(.md, .markdown) slate-table[widths] .tw-auto { white-space: nowrap; }
 .deck-slide .md .columns { display: flex; gap: var(--deck-columns-gap); align-items: flex-start; }
 .deck-slide .md .columns > .column { flex: 1 1 0; min-width: 0; }
 #nb .md .columns { display: flex; gap: 24px; align-items: flex-start; flex-wrap: wrap; }
@@ -3365,8 +3392,8 @@ html.deck-print-mode, html.deck-print-mode body { background: var(--deck-print-u
 .md .deck-grid-cell > :is(slate-key-message, slate-caption, slate-admonition, slate-figure, slate-table):last-child > :last-child { margin-bottom: 0; }
 .deck-slide .md .deck-grid-cell.filled { padding: var(--deck-grid-pad); }
 /* A group with a warning of the render (`data-warn`, also its tooltip) has an outline on the notebook
-   page. */
-#nb .md [data-warn] { outline: 2px dashed var(--amber, #d6a340); outline-offset: 3px; }
+   page. The element of a table is `display: contents` there, so the table in it takes the outline. */
+#nb .md [data-warn], #nb .md slate-table[data-warn] > table { outline: 2px dashed var(--amber, #d6a340); outline-offset: 3px; }
 #nb .md .pause { border-top: 1px dashed var(--border); margin: 6px 0; opacity: .6; }
 /* Build blocks are invisible in prose; a faint edge shows the author where a slide's steps are. */
 #nb .md .step, #nb .md .incremental { box-shadow: inset 2px 0 0 color-mix(in srgb, var(--accent) 40%, transparent);

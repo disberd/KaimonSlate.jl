@@ -271,9 +271,8 @@ async function _slateComponentFig(reqid, cellId, slot, theme, fig) {
     const impl = (window.slateWidgets || {})[kind];
     if (el && impl && typeof impl.exportFigure === 'function') {
       const vars = (typeof _themeVarsFor === 'function') ? _themeVarsFor(theme) : {};
-      const size = { width: (fig && fig.width) || null, max_height: (fig && fig.max_height) || null, scale: (fig && fig.scale) || 2,
-                     text_size: (fig && fig.text_size) || null, roles: (fig && fig.roles) || {} };
-      const r = await impl.exportFigure(el, { params: props, kind, theme, vars, dark: _paletteIsDark(vars), ...size });
+      const { width, max_height, scale, text_size, roles } = fig;
+      const r = await impl.exportFigure(el, { params: props, kind, theme, vars, dark: _paletteIsDark(vars), width, max_height, scale, text_size, roles });
       if (r && r.svg) out.svg = String(r.svg);
       else if (r && r.png) out.png = String(r.png);
     }

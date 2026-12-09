@@ -14,334 +14,109 @@ were written when they went out. They are marked.
 
 ### Added
 
-- A package that a notebook loads can declare a Typst deck template with `provide_deck_template!`. The
-  worker manifest carries only a hash of the template. The hub keeps the template for each notebook and
-  asks the worker for the bytes only when the hash changes, so 1 to 3 MB of template does not cross the
-  gate on each run. A notebook that pins an older `SlateExtensionsBase` has no hash and no template, and
-  still gets every other manifest field. This needs `SlateExtensionsBase` 0.11.4, and KaimonSlate
-  now requires at least that version.
-- The PDF deck export applies the deck template of the notebook. The template source goes after the
-  default Typst preamble, so a `#let slide` in it replaces the default one; the default one stays
-  callable as `base-slide`, and the default `fit` as `base-fit`. The template files are
-  written into the Typst project directory, which is the `--root` of the compile. When the project
-  has a `fonts` directory, Typst gets `--font-path` for it. The Typst bundle export carries the same
-  files. To rebuild a deck with template fonts from an unpacked bundle, run
-  `typst compile --font-path fonts doc.typ`. A notebook without a template exports the same `doc.typ`
-  as before. The export pulls the extension manifest first, so a template whose source is a
-  `PkgAsset` exports as it is on disk now, with no run and no worker restart in between.
-- Deck settings: one set of content values for the live deck, the PDF deck and later an exporter.
-  Slate ships the base file `src/assets/deck-settings.toml` with every key and its base value: text,
-  headings, rhythm, colour roles, key message, caption, table, admonition, code, figures, fit and
-  columns. A length takes a unit, `u` or `em`, that the base file fixes for each key. A deck template
-  gives a partial file with `provide_deck_template!(source; settings = @pkg_asset("deck.toml"))`, and
-  the notebook setting **Deck settings (TOML)** (Settings → This notebook, key `decksettings`) gives a
-  second one. The hub merges them key by key in that order. An unknown key, a wrong unit, a value
-  that does not match its pattern, or a base key that a deck template sets gives a warning and is
-  not used; the export goes on. A colour role is a hex value, a name of `[palette]`, or
-  `slate.<name>`, a colour of the Slate palette in force. The warnings show under the setting and in
-  the export dialog.
-- The hub writes each deck setting as a `--deck-*` custom property in `:where(…)` rules and sends
-  them to the page, so a package stylesheet can read and override them. A slides export writes
-  `deck-settings.typ` into the Typst project with `SLIDE_W`, `SLIDE_H`, `u` and `settings`, which the
-  deck preamble imports.
-- A deck template's settings and files can be `PkgAsset`s. An edit to one of them reaches the next
-  export with no run and no worker restart, as an edit to the template source does.
-- The `export_pdf` tool lists the export warnings of a deck in its answer.
-- Block kinds. Slate finds the kind of each block of markdown in one place and writes it into the
-  markdown as an element: `<slate-key-message>` around a block quote, `<slate-caption>` around a
-  paragraph that is all emphasis (citations can follow it) and around each block of a cell with the
-  `caption` tag, `<slate-admonition category="…" heading="…">` around an admonition,
-  `<slate-figure>` around a paragraph that holds only one image or one figure value, and
-  `<slate-table>` around a table. The elements are in the HTML of the notebook, of the HTML export
-  and of the live deck, and in the markdown of the PDF exports. Outside a slide an element makes no
-  box (`display: contents`), so the notebook and the HTML export look as before. On a slide a
-  stylesheet selects the element and its child, for example `.deck-slide slate-caption > p`.
-- The PDF deck draws each block kind with a function of the `draw` dictionary. The base preamble
-  gives `base-draw` with one function for each kind (`key-message`, `caption`, `admonition`,
-  `figure`, `table`), and each one reads the deck settings. A deck template gives its own function
-  with `#let draw = (caption: it => …)`; `it` holds the `body` of the block and its attributes. A
-  key of `draw` that is no block kind gives an export warning. A deck template that draws its
-  slides with its own rules (it does not call `base-rhythm`) keeps each block as its markdown gives
-  it, unless it gives the function of that kind.
-- A package can draw the picture of its figures for the Typst PDF export (slides, article, report)
-  with a `SlateExtensionsBase.slate_export_figure(io, mime, x, ctx)` method for each format it can
-  write. The export asks for PDF, then SVG, then PNG, on the worker that ran the cell, so it needs no
-  open tab. `ctx` (`FigureContext`) gives the width of the figure's column in px (1 px = 1 u on a
-  slide, 1/96 inch in a document), the figure cap on a slide, the raster scale, the Slate palette of
-  the figures, the body text size in the same px (`text_size`: 34 u on a base slide) and the colour
-  roles as hex (`roles`: on a slide, those of the deck settings of the notebook). A method that
-  declines or throws lets the export take the figure as before; a throw adds an export warning. The
-  worker keeps the value of each output whose type has such a method, until the cell runs again or
-  is deleted. A cell that the hub restored from the memo, or that a notebook opened from its stored
-  outputs has not run, has no value. A run of the notebook restores such a cell from the memo again,
-  so the export warning names the cells and says to run each of them with its ▶ button (a forced
-  run). A component's `exportFigure` gets the same `width`, `max_height`, `scale`, `text_size` and
-  `roles` in its `ctx`, beside its old keys. A deck template states the width of its body with
-  `provide_deck_template!(…; body_width)`, in `u`.
-- The deck setting `text.list-marker` sets the colour of list bullets, on the live deck and in the
-  PDF deck. Its base value is the role `accent`.
-- Regions of a slide. The base Typst preamble of the PDF deck gives `region(name, body)`: a deck
-  template puts each region that it draws from notebook content in it (`"title"`, `"subtitle"`,
-  `"byline"`, `"abstract"`). The base title slide and the title of each base slide use it. On the
-  live deck `.slide-title` has `data-deck-region="title"`, and the subtitle and the byline of a
-  `title` cell and the text of an `abstract` cell are in `<slate-subtitle>`, `<slate-byline>` and
-  `<slate-abstract>` elements. The elements make no box outside a slide.
-- The export dialog shows a warning for each region of a PDF deck that is out of its area, or over
-  another region or a block.
-- The PDF deck can give the box, the text size and the line height of each block and of each region.
-  A compile of the Typst project with `--input slate-marks=1` writes them as metadata under the label
-  `<slate>`, in the slide unit `u`: read them with `typst query doc.typ "<slate>" --input slate-marks=1`.
-  A compile with no such input writes none, and the pages are the same.
-- The deck setting `table.rule-width` sets the width of the rule under each table row, on the live
-  deck and in the PDF deck. Its base value is 2 u. With `0u` the rows have no rule and take no room
-  for it.
-- Exporters. A package that a notebook loads can add an export format of the slide deck with
-  `SlateExtensionsBase.register_exporter!(f, name; label, ext, mime, figure_mimes)`. The export dialog
-  shows `label` next to the built-in formats, the route `/api/<notebook>/export/<name>` gives the file,
-  and so does the new tool `export(notebook; format, path)`. The hub compiles the slides PDF with its
-  marks, builds the deck value (deck title, slide size and ratio, deck settings in the palette of the Theme picker,
-  slides with their layout, title, notes, transition, regions and blocks, each block with its markdown
-  (the `text/plain` value of a code cell as a fenced code block) or its figure forms, its box, its text
-  size and its line height; regions with their text, box, text
-  size and line height), and the worker calls `f(deck)` through the gate tool
-  `__slate_export`. The hub checks the name (`^[a-z0-9][a-z0-9-]{0,31}$`), the file extension
-  (`^[a-z0-9]{1,8}$`) and each MIME type (`type/subtype`), and drops an exporter that fails with a
-  warning in its log. The route serves only registered names (404 for another name), passes nothing of
-  its query to the exporter, and refuses a file of more than 256 MiB. An exporter can give export
-  warnings with its file (`f` returns `(bytes, warnings)`). The export warnings of the slides PDF, then
-  those of the exporter, show in the dialog, in the header `X-Slate-Warnings` and in the tool answer.
-- A markdown video or audio file of the project (`![a clip](clip.mp4)`, `![](talk.mp3)`) reaches an
-  exporter as a figure block with one form: the bytes of the file under the MIME type of its
-  extension, when the `figure_mimes` of the exporter has that type. The markdown of the block holds the
-  alt text. A file larger than 256 MiB gives no form and an export warning; a missing file gives the
-  warning of a missing image. The box of the block is the box that the live deck gives the clip (see
-  Visible changes).
-- A `:::: grid` group puts boxes of text in rows that use the same column widths, on the live deck as
-  a CSS grid and in the slides PDF as a Typst `grid`, from the same markdown. The grid takes
-  `columns` (a count from 1 to 12, or widths in `fr` and `u`) and `gap`. Each `::: cell` takes `fill`
-  (a palette name or a colour role), `align`, `valign` and `size` (a text size factor from 0.5 to 8).
-  A grid cell attribute on the grid line is the default of each grid cell. Grids can nest. A filled
-  grid cell has the pad of the new deck settings group `[grid]` (`gap`, which is `columns.gap` when no
-  layer sets it, and `pad`, 16 u). A bad value, an unknown attribute, content outside a grid cell and
-  a grid cell outside a grid give an outline with a tooltip on the notebook page and a warning in the
-  export dialog. The width of a `{{ }}` figure in a grid cell follows its column. On the notebook page
-  and in the HTML export a grid has its columns and text attributes and no fill; the document PDF
-  prints its content one block after the other.
-- The exporter deck value has a `"cells"` list on each slide (the path, box, fill as hex, `align` and
-  `valign` of each grid cell), and each block has a `"path"`: one `[group, container]` pair for each
-  `:::: columns` or `:::: grid` around it, outermost first.
+- A package can declare a Typst deck template with `provide_deck_template!` (`SlateExtensionsBase` 0.11.4, now required). The manifest
+  carries a hash, and the hub asks the worker for the bytes only when the hash changes. The PDF deck export puts the template source
+  after the default preamble, so a `#let slide` replaces the default.
+  The template files go into the Typst project, and a `fonts` directory gets `--font-path`. The export refuses a template file that has
+  the name of a file that Slate writes (`doc.typ`, `deck-settings.typ`, `media.json`, `code-dark.tmTheme`).
+- Deck settings: one set of content values for the live deck and the PDF deck. The base file
+  `src/assets/deck-settings.toml` lists every key. A template adds a partial file with `provide_deck_template!(…; settings)`,
+  and the notebook setting **Deck settings (TOML)** (`decksettings`) adds a second. The hub merges the layers key by key.
+  A bad key, unit, or value gives a warning in the setting and the export dialog. A colour is a hex value, a `[palette]` name,
+  or `slate.<name>`. Each value is a `--deck-*` custom property, and a slides export writes `deck-settings.typ` into the project.
+  The setting `text.list-marker` sets the bullet colour (`accent`).
+- Slate finds the kind of each markdown block once and writes an element around it: `<slate-key-message>`, `<slate-caption>`,
+  `<slate-admonition>`, `<slate-figure>`, `<slate-table>`. They make no box outside a slide, and a slide stylesheet selects them.
+  The base preamble has `base-draw`, one function for each kind. A template replaces one with `#let draw = (caption: it => …)`.
+- `SlateExtensionsBase.slate_export_figure(io, mime, x, ctx)` lets a package draw its figures for the Typst PDF export, as PDF, SVG, or
+  PNG, on the worker, with no open tab. `ctx` (`FigureContext`) gives the width, figure cap, scale, palette, `text_size`, and colour
+  `roles`. A throw gives an export warning. `provide_deck_template!(…; body_width)` gives the body width in `u`.
+- Regions: the base preamble has `region(name, body)`. A template names each region it draws: `"title"`, `"subtitle"`, `"byline"`, `"abstract"`.
+  The live deck has `data-deck-region` and `<slate-*>` elements for the subtitle, byline, and abstract. A compile with `--input slate-marks=1`
+  writes the box and size of each block and region under `<slate>`: read them with `typst query doc.typ "<slate>"`.
+  The export dialog warns of a region out of its area or over another. `center-body(body)` sizes the body of a centre slide.
+- `register_exporter!(f, name; label, ext, mime, figure_mimes)` adds an export format of the slide deck. The dialog lists it, and the
+  route `/api/<notebook>/export/<name>` and the tool `export(notebook; format, path)` give the file. `f(deck)` runs on the worker and
+  can return `(bytes, warnings)`. The hub checks the name, extension, and MIME types, and refuses a file over 256 MiB.
+  A markdown video or audio file reaches `f` as a figure block when `figure_mimes` lists its type. The deck value has the merged deck
+  settings, and the marks of the layout source gain the line height `lh` of each block and region.
+- A `:::: grid` group: a CSS grid live and a Typst `grid` in the slides PDF, from the same markdown. It takes `columns` and `gap`;
+  each `::: cell` takes `fill`, `align`, `valign`, and `size`. Grids nest. The settings group `[grid]` has `gap` and `pad`.
+  A bad value shows an outline with a tooltip and an export warning. The notebook page and HTML export show the columns with no
+  fill. The exporter deck value gets `"cells"` and a block `"path"`.
+- A `{{ echart(…) }}` value goes into the PDF deck and an exporter: the open tab draws the SVG at the width of its column,
+  also in a grid cell. With no open tab, the export gives a warning that names the cells.
+- Deck setting `fit.text`: `"auto"` (the default) or `"fixed"`. With `"fixed"` the text scale is 1 on each slide of the live deck
+  and the PDF deck, so the same kind of content has the same size on each slide. Figures and wide equations still get smaller.
+- A slide that does not fit at the text floor has a red edge round its body on the contact sheet, also in a capture of the sheet, and
+  on the live deck in a window. Full screen (`f` or F11), a tab recording, an app, a capture of one slide, a video render and the
+  deck print do not show it.
+- A `::: {.table widths="auto 3 1 1"}` fence sets the column widths of the table in it, on the live deck and in the PDF deck: an
+  `auto` column takes the width of its content and does not wrap, and the numbers share the rest, as Typst `fr` columns. You can
+  also put the fence around the markdown output of a code cell. An exporter gets the widths in the cell marks of the table. A
+  count that is not the number of columns gives a dashed outline round the table and an export warning.
+- Deck setting `text.sublist-size` (default `"1em"`): the text size of a nested list, in em of the list around it, on the live deck
+  and the PDF deck. Each level takes the factor once more.
 
 ### Changed
 
-- The PDF deck now reads each slide's layout tag and title from the same slide model as the live
-  deck. The Typst deck preamble defines `SLIDE_W`, `fit(body)` and
-  `slide(body, layout: none, title: none, n: none)`. A slide with a `layout=` tag, or with a heading
-  as its first block, is written as `#slide(layout: …, title: …)[`. The title, references and notes
-  pages pass `layout: "title"`, `"references"` and `"notes"`, and a notes page also passes `n`, the
-  number of its slide. A Typst preamble that is added after the default one can redefine `slide` to
-  draw each layout in its own way. The default look stays the same, except that the title of a
-  slide that has a figure in a second column now sits above both columns instead of inside the
-  first.
-- The default PDF deck now draws `layout=section` and `layout=center` slides like the live deck. A
-  `center` slide has its text and title centred. A `section` slide sits a little further from the
-  left edge, with a larger title and a dimmed level-3 heading. Other slides look the same as before.
-- The PDF deck draws a `:::: columns` group as side-by-side columns, as the live deck does. A column
-  with `::: {.column width="40%"}` gets that width, and the other columns share the rest equally. A
-  `column=N` row of cells keeps equal widths. Both use one Typst function,
-  `slidecols(widths, ..cols)`, that is defined in the deck preamble: `widths` has one ratio, length
-  or `none` for each column, and the other arguments are the column bodies. A Typst preamble that is
-  added after the default one can redefine `slidecols`. Other fenced divs, such as `::: step`, still
-  print only their content. The live deck and the PDF find the groups (`:::: columns`, `:::: grid`)
-  in one CommonMark parse, so they agree on a fence that is not a div or does not close. Slate puts
-  quotes around an unquoted value of a `::: {…}` line before the parse, so `width=33.3` is 33.3 % and
-  `width=40%` is a column on both targets.
-- The live deck puts the heading a slide starts with in its own `.slide-title` element, above the
-  slide body. A slide that starts with a heading of any depth has a title. The heading is not
-  repeated in the body. The slide of a `title` cell has `data-role="title"`, so a stylesheet can
-  match it with CSS only. The default look of the deck does not change. The slide overview, the
-  "next" line of the presenter window and `window._deckPos()` take the title by the same rule: a
-  slide that starts with a code cell has no title there, also when a later cell has a heading.
+- The PDF deck reads the layout tag and title of each slide from the slide model of the live deck. The preamble defines `SLIDE_W` and `fit(body)`.
+  It also defines `slidecols(widths, ..cols)` and `slide(body, layout: none, title: none, n: none)`. A template can redefine them.
+  The title, references, and notes pages pass their name as `layout`.
+  On the live deck the first heading of a slide is in `.slide-title`, and a slide with a `title` cell has `data-role="title"`.
+- One fit for text and figures on both decks. The preamble defines `u` and `SLIDE_H` and records each fit as `(kind: "fit", …)`
+  under `<slate>`. A slide below the floor gives a warning in the export dialog, `X-Slate-Warnings`, the `export_pdf` answer, and deck print.
+- The default `slide` draws its body in `base-rhythm(body)`. A template with its own pages keeps its rules, or calls `base-rhythm`.
+  The default `slide` stays callable as `base-slide`, and the default `fit` as `base-fit`.
 
 ### Visible changes
 
-- The PDF deck fits a tall slide as the live deck does: it sets the text smaller and keeps the
-  geometry (margins, gaps, insets) at its size. The smallest text scale in the PDF is now 0.62, as on
-  the live deck; it was 0.5. A shrunk slide is centred at the height it is drawn at, so its title no
-  longer goes above the top margin. A slide that does not fit at 0.62 starts at the top of the page
-  and runs past its bottom.
-- When a slide is too tall, its text and its figures share the shrink, on the live deck and in the
-  PDF deck: at text scale `s` a figure keeps at least `(1 + s) / 2` of its full size. Only at the text
-  floor do the figures go down further, to 0.25. On the live deck, charts now shrink with the other
-  figures; they used to shrink to half their size before the text did.
-- One figure cap for every figure, charts included: 0.7 of the slide height, on the live deck and in
-  the PDF deck, at each slide ratio. It replaces 760 u for pictures and 0.82 of the slide height for
-  charts on the live deck, and 0.62 of the page body in the PDF deck. A chart on a slide that fits
-  at full size is about 15 % smaller.
-- On the live deck, the markdown output of a code cell (for example a `Markdown.parse` value) is set
-  at the body size, as in the PDF deck, not at 0.7 of it, and takes the paragraph and list spacing
-  of a markdown cell. A markdown cell and an output add no space above or below them: the gap
-  between the cells of a slide is the only space between them. A cell that held only the slide
-  heading is not drawn once the heading is in the slide title.
-- A `Markdown.MD` value of a code cell (`md"…"`, `Markdown.parse`, `@doc`) now shows its markdown
-  form, rendered as a markdown cell is, on the live deck, in the notebook and in the HTML export. It
-  takes the markdown look of Slate in place of the HTML of Julia's `Markdown`, and its blocks get their
-  kinds: a block quote in it is a key message, a paragraph that is all emphasis a caption, and its
-  tables and admonitions take the deck settings on a slide, as in the PDF deck. A `[name](@ref)` link
-  of a docstring stays a link to the docs panel.
-- The export dialog shows a warning for each slide of a PDF deck that does not fit at the smallest
-  text size. The PDF is written all the same.
-- In the PDF deck, the slide unit `u` is 1/1920 of the page width at 16:9 and 16:10 and 1/1440 at
-  4:3, as on the live canvas, so a 4:3 PDF has the text size of the live 4:3 deck; it was 0.75 of
-  it. The deck preamble defines `u` and `SLIDE_H` next to `SLIDE_W`, and records the fit of each
-  slide as `(kind: "fit", slide, s, f, at_floor, size)` under the label `<slate>`. Code listings are
-  0.62 em of the body text, as on the live deck (they were 8.5 pt), and the `code` option scales
-  them. The column gap is 56 u, as on the live deck. Display math that is wider than its column is
-  set smaller down to 0.4 of its size, as on the live deck.
-- The base font of the deck is Inter, on the live deck and in the PDF deck. Slate ships the Inter 4.1
-  font files (SIL Open Font License). The PDF deck used New Computer Modern; it now embeds Inter. The
-  live deck uses an Inter that the machine has, and else the shipped one.
-- The PDF deck sets the body text at the size of the live deck, 34 u (12.75 pt on a 16:9 page), not
-  at 50.67 u (19 pt), and the gap between the cells of a row is 48 u, as on the live deck.
-- The slides PDF takes its colours from the Slate palette that the export dialog's Theme picker
-  chooses (`charttheme`). When no palette is given, `theme="light"` gives Daylight and `theme="dark"`
-  Midnight, so the default slides PDF stays light. The base colours of the PDF deck change a little:
-  the text is the palette's text colour, not black or `#d6dae8`.
-- On a deck template that sets `figures.slate-palette` (a deck with fixed colours), figures in the PDF
-  deck and in the deck print take that palette and no longer follow the Theme picker. The other
-  colours of the deck print still follow the Theme picker. On the live deck, in the presenter window
-  and in slide captures, ECharts charts take that palette too, and go back to the UI theme when the
-  deck closes. The export dialog says when the deck template fixes the colours.
-- The deck print ("as presented") warns about each slide that does not fit at the smallest text
-  size, as the PDF deck does.
-- The PDF deck has the geometry of the live base deck: a body padding of 84, 120 and 72 u, the body at
-  the top of the slide (the `center`, `title` and `section` layouts stay centred), the slide number at
-  the bottom right, and the title below the 12 u padding of the live title. Headings take the sizes
-  of the deck settings and the weights of the live deck, and a level-2 heading has the accent bar of
-  the live deck under it.
-- The base title slide of the PDF deck (from a `title` cell) takes the sizes and the spacing of the
-  live title slide. The title is at 0.94 em of the body text (it was 2.4 em), in bold 800. The
-  subtitle is at the size of its heading level in the deck settings, in the dim colour (it was
-  1.4 em in the title colour). The byline is at the body size in the text colour (it was 0.9 em,
-  dimmed). The gaps between them are the margins of the live title slide.
-- On the live deck, the title and the subtitle of the title slide (from a `title` cell) are centred on
-  the slide, as in the PDF deck. They started at the left edge of the column of the title slide.
-- The PDF deck spaces lines and blocks as the live deck does. Each line has the line box of CSS: the
-  ascender to the descender of the font, as Typst measures it, with half of the rest of the line
-  height above and below. Paragraphs, lists and headings take the spacing of the deck settings, the
-  cells of a slide and a key message have 18 u below them, a table has no space below it, and display
-  math, inline math and code in markdown have the sizes of the live deck. A row of cells that holds a
-  markdown cell centres its cells, as on the live deck. The default `slide` draws its body in the new
-  `base-rhythm(body)`; a deck template that draws its own pages keeps its own rules, or calls
-  `base-rhythm` around its `fit`.
-- In the PDF deck a top-level list item gets the marker `•`, a nested item `◦` and the next level
-  `▪`, as on the live deck. A top-level item got `▪`.
-- On the live deck, code takes the `[code]` deck settings, as in the PDF deck: code text is set in
-  `code.font`, and the stdout, value and error blocks of an output are on a band of `code.fill`. An
-  error block loses its red tint on a slide.
-- In the PDF deck the value, error and parameter blocks take `code.fill`, as the code and output
-  blocks do. They lose their own tints.
-- Base tables, on the live deck and in the PDF deck, take the `[table]` deck settings: the full width
-  of their column, text at 0.8 em, a line height of 1.2, padding in em, a bold header row on a fill
-  and a rule under each row. In the PDF deck the column widths follow the automatic table layout of
-  CSS.
-- In the PDF deck a figure with no width of its own is drawn at its natural size (1 px of the picture
-  is 1 u of the slide), at most as wide as its column, as on the live deck. It used to fill its
-  column. A picture from a figure hook has the size of the live value: the page size of its PDF or
-  SVG, its PNG at half its pixel width. An SVG has a natural size only when its root tag has an
-  absolute `width` or `height`; an SVG with only a `viewBox` fills its column, as on the live deck. An
-  SVG with only one of the two takes the other side from its `viewBox` aspect, as a browser does.
-- In the PDF deck the text of an output (printed text, a value, an error) is 0.7 em of the body, as on
-  the live deck. It was 0.56 em.
-- On the live deck an image that the figure cap limits keeps its aspect: it is the cap height times
-  its aspect wide, and the fit makes it smaller from there. Chrome stretched it to the column width.
-- On the live deck the fit scales an HTML output that draws an SVG or a canvas (a Plotly plot, a
-  widget) as a figure, text included, up to the figure cap. Such an output kept its own size, so a
-  plot taller than the cap did not shrink. The plot keeps its hover and zoom.
-- On the live deck, a heading that is not the first block of its cell has `rhythm.heading-above`
-  above it. A block quote has no indent and the gap between cells below it. A nested list has the item
-  spacing above and below it; it had 0.6 em below it. The padding of a markdown cell is in slide units,
-  12 by 16 u, so it no longer changes with the size of the screen.
-- The base deck paints a key message (a block quote) as a band with a bar on its left, on the live
-  deck and in the PDF deck, from the `[key-message]` deck settings.
-- The base deck sets a caption (a paragraph that is all emphasis) at `caption.size` (0.8 em) in
-  `caption.color` (the dim role), on the live deck and in the PDF deck. A deck template with no
-  settings file gets the same on the live deck.
-- On a slide an admonition takes the `[admonition]` deck settings: a box with a bar on its left, the
-  heading in bold above the body. The live deck and the PDF deck draw the same box. In the PDF deck
-  an admonition was a block quote with a bold title.
-- In an article or a report PDF an admonition is a box with its heading. It was a block quote with
-  a bold title.
-- On a slide a figure caption (a cell with the `caption` tag) has the caption size and colour of
-  the deck settings, and the PDF deck prints its "Figure N." label, as the live deck does.
-- The PDF deck rounds the corners of a figure by `figures.radius`, as the live deck does.
-- An output with no picture in the PDF export (an HTML output that no tab captured, or a figure-hook
-  value that the worker does not hold) prints a note in its place, in documents too. Such an output
-  used to print nothing.
-- The export dialog says that the deck template fixes the colours only when no value of the merged
-  deck settings, admonition category accents included, follows the Slate palette. The warning about a
-  fixed `roles.surface` also names the admonition accents that follow the Slate palette.
-- The PDF deck draws the other lines of a `title` cell on the title slide, after the byline. It
-  drew only the title, the first subheading and the first paragraph. A byline of several lines is
-  one byline now, not its first line only.
-- The Typst project of a PDF deck has one markdown file for each block of a cell (`s2f1b1.md`,
-  `s2f1b2.md`), not one for each cell, and each block is in a `#blk(…)[…]` call. The markdown output
-  of a code cell (a `Markdown.MD` value) splits into blocks by the same rules. The pages do not
-  change.
-- In the PDF deck a markdown video or audio file alone in its paragraph (`![a clip](clip.mp4)`) has the
-  box that the live deck gives it, with a placeholder in it: a frame, a play mark and the alt text,
-  else the file name. It showed one line of alt text. A video has its natural size, from the `tkhd`
-  box of an MP4 or QuickTime file (300 × 150 when the file gives none, as on the live deck), under the
-  width rule, the figure cap and the fit of a picture. An audio file is 300 × 54 u. An exporter gets
-  this box as the box of the figure block. The document PDF still shows the alt text.
-- An audio file from image syntax (`![](talk.mp3)`) alone in its paragraph shows its controls in the
-  notebook and on the live deck. The rule that centres a figure gave it `height: auto`, so it was 0
-  high and the controls did not show. On the live deck it is 300 × 54 u, the size of the audio
-  controls of Chrome at `--u` 1, so the PDF deck can give it the same box.
+- The PDF deck draws `center` and `section` slides and `:::: columns` with widths as the live deck does. A title above a figure in a second column spans both.
+- On the live deck, a markdown video takes the width of its column at its own aspect ratio, up to the figure cap. It had `max-width: 100%`.
+- Smallest text scale: 0.62 (was 0.5 in the PDF). A tall slide shares the shrink: at text scale `s` a figure keeps `(1 + s) / 2`. Live charts shrink with it.
+- One figure cap, 0.7 of the slide height, for pictures and charts on both decks. A chart that fits is about 15 % smaller.
+- On the live deck, a capped image keeps its aspect. The fit scales an SVG or canvas output (a Plotly plot) as a figure.
+- PDF `u` is 1/1920 of the page width at 16:9 and 16:10, and 1/1440 at 4:3, as live. The PDF text size stays 50.67 u, which is 19 pt at 16:9.
+- The PDF column gap is 56 u and code is 0.62 em (was 8.5 pt). Wide display math shrinks to 0.4.
+- On the live deck, a cell that held only the slide heading is not drawn. A markdown output of a code cell is at body size (was 0.7 em)
+  and as wide as its column, as in the PDF deck (it had 12 px of padding at each side).
+- A slide that does not fit at the text floor gives the warning "Slide N does not fit: its end runs past the page bottom." in the
+  export dialog and the deck print.
+- PDF body text is 34 u (was 19 pt), as live. The row gap is 48 u.
+- Inter 4.1 is the base font on both decks (the PDF used New Computer Modern). Slate ships it (OFL, 1.7 MB). The live base CSS reads the deck settings.
+- The slides PDF takes the Theme picker palette (`light`: Daylight, `dark`: Midnight). Text is no longer black.
+- A template with `figures.slate-palette` fixes the figure palette in the PDF, deck print, live charts, and captures. The export dialog says so.
+- PDF geometry as the live deck: body padding 84, 120, and 72 u, body at the top, slide number at the bottom right.
+- PDF headings take the sizes of the settings and the live weights; a level-2 heading has the accent bar.
+- PDF lines and blocks follow the live rhythm: CSS line boxes, settings spacing, 18 u below cells, no space below a table.
+- Live deck: a heading has `rhythm.heading-above` and a block quote has no indent. A nested list has item spacing, and a markdown cell pads 12 by 16 u.
+- Code takes `code.font`; output blocks have a `code.fill` band, with no red tint, on both decks.
+- PDF output text is 0.7 em of the body (was 0.56 em). PDF figures have their natural size, at most their column.
+- Base tables take `[table]` on both decks: full width, 0.8 em text, bold header on a fill, a rule under each row. The setting
+  `table.rule-width` (2 u) sets that rule; `0u` removes it. PDF list markers are `•`, `◦`, `▪`.
+- A key message is a band with a left bar, and a caption is 0.8 em in the dim colour, on both decks. A `caption` cell prints "Figure N.".
+- An admonition on a slide is a box with a left bar and a bold heading on both decks. Article and report PDFs draw the box too.
+- PDF figures have `figures.radius` corners.
+- A `Markdown.MD` value of a code cell (`md"…"`, `@doc`) renders as a markdown cell, not as Julia's HTML.
+- An output with no picture in the PDF export prints a note, in documents too. A figure-hook picture has its live size.
+- The PDF title slide has the live sizes: title 0.94 em (was 2.4), dim subtitle at its heading size, byline at body size. The live deck centres them.
+- The PDF deck draws every line of a `title` cell on the title slide. A `center` slide body is as wide as its widest content.
+- A markdown video or audio file alone in a paragraph has the live box in the PDF deck, with a placeholder. Audio is 300 × 54 u.
+- Both decks find `:::: columns` and `:::: grid` in one CommonMark parse. A fence that does not close reads the same, and `width=33.3` is 33.3 %.
+- A code-cell chart on a slide has its live size in the PDF deck. A markdown picture with a size of its own is that many `u` wide live.
 
 ### Fixed
 
-- A markdown image whose file is not in the project (a missing file, a file outside the project, a
-  remote address) does not stop the PDF export, the PDF deck or an exporter now. Typst stopped the
-  whole compile on it with "file not found". The export shows the alt text of the image in its place,
-  or its address when it has no alt text, and gives an export warning with the cell and the image. An
-  image in code stays code.
-- A cell on a slide that stopped with an error, and a `{{ }}` on a slide that threw, give an export
-  warning with the slide, the cell and the first line of the error, in the PDF deck and for an
-  exporter. The export left the value of the `{{ }}` out with no message before, so a slide could
-  lose its text silently.
-- The box of a picture that is narrower than its column, in the layout of the slides PDF and in the deck
-  value of an exporter, is the drawn picture. It had the x of the left edge of the column, and a
-  picture with a height of its own (`{height=…}`) had the y of its bottom edge. An exporter now puts
-  such a picture in the centre of its column, where the live deck and the PDF draw it. The PDF does
-  not change.
-- A chart of a `{{ }}` value (`{{ echart(…) }}`) shows on the notebook page and on the live deck when
-  the page loads. The render of a markdown cell did not draw it, so it showed only after a change of
-  the theme or of the figure palette, and on a slide it could keep 0 px of width. On a slide it now
-  fits its column, as the chart of a code cell does; the slide previews and the deck print copy it.
-  The PDF export, the PDF deck and an exporter get the chart too: the open tab draws it as SVG at the
-  width of its column, also in a `::: column` or a grid cell. They left it out before. In the PDF deck
-  and for an exporter the chart has the slide styling of the live deck (20 u axis labels, labels
-  inside the plot). With no open tab, or with a tab that loaded its page before this release, the
-  export leaves the chart out and gives a warning with the cells: open the notebook, or reload its
-  tab, then export again.
-- A figure reference `[@fig:label]` on a slide shows as `Figure N` in the PDF deck and in the deck
-  value of an exporter, as in the PDF export. The PDF deck made it a citation, so a deck with no
-  bibliography stopped with "the document does not contain a bibliography".
-- The chart of a code cell (`echart(…)`) on a slide has the size and the styling of the live deck in
-  the PDF deck and for an exporter: it fills the width of its column at the aspect of its notebook
-  size, at most the figure cap high, with the slide styling (20 u axis labels). It kept its size in
-  the notebook column before, so it was smaller than on the live deck. The open tab draws it; with no
-  open tab it keeps its notebook size, and a tab that loaded its page before this release gives a
-  warning to reload it.
-- On the live deck, a markdown picture with a size of its own (a PNG, an SVG with an absolute `width`
-  or `height`) is as many slide units wide as it has CSS px, as in the PDF deck and for an exporter.
-  It was that many screen px wide, so its share of the slide changed with the size of the window, and
-  in a window narrower than 1920 px it was larger than in the PDF. A picture with `{width=…}` keeps
-  that width.
-- The body of a `layout=center` slide in the PDF deck, and so the boxes for an exporter, is as wide as
-  its widest content and centred, as on the live deck: a key message, an admonition or code is as wide
-  as the widest line, not as the page. A deck template that draws its own centre slide gets the same
-  with `fit(center-body(body))`.
+- A `[@fig:label]` on a slide is `Figure N` in the PDF deck. It was a citation, and the reference printed as `(fig:label?)`.
+- A picture narrower than its column has its own box in the layout.
+- A missing image no longer stops the PDF export: the alt text shows, with an export warning. A cell error on a slide gives a warning.
+- An audio file from image syntax shows its controls.
+- A `{{ echart(…) }}` chart draws on the notebook page and the live deck at page load, not only after a theme change.
+- The PDF finds the block kinds of a markdown source before it drops the `:::` fence lines, as the live view does. So a block
+  next to a fence line keeps its kind: an image in a `::: step` is a figure, and an emphasis paragraph in a `::: step` is a caption.
+  The `:::` and `. . .` lines of a markdown output of a code cell no longer print as text.
+- A code cell with no output right after the `title` cell no longer gives a blank page after the cover in the PDF deck and an
+  exporter. A slide with no title and nothing to draw has no page.
 
 ## [2.6.0] - 2026-12-02
 

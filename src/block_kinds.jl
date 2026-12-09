@@ -13,7 +13,7 @@
 # | `caption`     | Each block of a cell with the `caption` tag (a figure caption).          | `number`              |
 # | `admonition`  | `!!! category "Title"`.                                                  | `category`, `heading` |
 # | `figure`      | A paragraph that holds only one image, or only one `{{ }}` figure value. |                       |
-# | `table`       | A table.                                                                 |                       |
+# | `table`       | A table.                                                                 | `widths`              |
 # | `code`        | A code block. No element.                                                |                       |
 # | `prose`       | Each other block. No element.                                            |                       |
 #
@@ -22,6 +22,9 @@
 # table in an admonition is part of the admonition. It does not look inside the element of a region
 # of the title slide (`_REGION_ELEMENTS`): the text of a region is plain text on every target, so an
 # emphasis byline is no caption. Such an element is one part of the kind `prose`.
+# A table in a `::: {.table widths="auto 3 1 1"}` div gets the checked widths (`_table_widths`) as the
+# `widths` attribute of its element. Widths that do not fit the table give the element a `data-warn`
+# attribute instead, which the notebook page shows.
 
 const _WRAPPED_KINDS = ("key-message", "caption", "admonition", "figure", "table")
 const _REGION_ELEMENTS = ("subtitle", "byline", "abstract")
@@ -92,8 +95,28 @@ _last_line(n) = n.sourcepos[2][2] == 0 ? n.sourcepos[2][1] - 1 : n.sourcepos[2][
 # +1 for each start tag of a block-kind element in `s`, -1 for each end tag.
 _slate_depth(s) = sum(m -> isempty(m[1]) ? 1 : -1, eachmatch(_SLATE_TAG_RE, s); init = 0)
 
+# The checked `widths` of a `::: {.table widths="auto 3 1 1"}` div: one entry for each column of the
+# table in the div, `auto` or a number more than 0, with at least one number. Returns the entries
+# joined by one space, or `nothing` with a line in `warns` when they are not valid for the table.
+function _table_widths(div, warns)
+    _unknown_attrs!(div.meta, ("widths",), "a table fence", warns)
+    w = get(div.meta, "widths", nothing)
+    w === nothing && return nothing
+    ts = filter(k -> k.t isa CommonMark.Table, _children(div))
+    length(ts) == 1 || (push!(warns, "a table fence with `widths` must hold one table"); return nothing)
+    es = split(String(w))
+    xs = [e == "auto" ? 1.0 : something(tryparse(Float64, e), NaN) for e in es]
+    if isempty(es) || all(==("auto"), es) || !all(x -> 0 < x <= 10000, xs)
+        push!(warns, "`widths=\"$w\"` must hold `auto` and numbers more than 0, with at least one number")
+        return nothing
+    end
+    n = length(only(ts).t.spec)
+    length(es) == n || (push!(warns, "`widths=\"$w\"` has $(length(es)) entries, but the table has $n columns"); return nothing)
+    return join((e == "auto" ? e : _fmtnum(x) for (e, x) in zip(es, xs)), " ")
+end
+
 """
-    _md_blocks(src; plain = false, caption = nothing, figure = Returns(false)) -> Vector{(kind, text)}
+    _md_blocks(src; plain = false, caption = nothing, figure = Returns(false), warns = nothing) -> Vector{(kind, text)}
 
 The markdown `src` in parts, in reading order. A part with a block kind (the table at the top of
 this file) is one block: `text` is its source, inside its `<slate-<kind>>` element when the kind has
@@ -106,11 +129,12 @@ The parts joined with a line feed are the markdown with the block kinds marked (
 - `caption`: the figure number of a cell with the `caption` tag. Each block is then a caption, and
   the first one has the `number` attribute.
 - `figure(i)`: true when the i-th `{{ }}` value of `src` is a figure.
+- `warns`: a vector that gets the warnings of the `widths` of a table div, or `nothing`.
 
 A block that is in a `<slate-…>` element already stays as it is, so a second call changes nothing.
 """
 function _md_blocks(src::AbstractString; plain::Bool = false, caption::Union{Nothing,Integer} = nothing,
-                    figure = Returns(false), only_admonitions::Bool = false)
+                    figure = Returns(false), only_admonitions::Bool = false, warns = nothing)
     lines = split(String(src), '\n'; keepempty = true)
     parts = @NamedTuple{kind::String, text::String}[]
     gap = String[]                                   # the lines since the last block
@@ -129,15 +153,19 @@ function _md_blocks(src::AbstractString; plain::Bool = false, caption::Union{Not
         wrap && b < length(lines) && !isempty(strip(lines[b+1])) && push!(gap, "")
     end
     # `limit` is the last line that a block of `parent` can have. The parser gives the last block of a
-    # div the end tag line of the div.
-    function walk(parent, limit)
+    # div the end tag line of the div. `tattrs` are the attributes of the element of a table in `parent`.
+    function walk(parent, limit, tattrs = "")
         kids = _children(parent)
         i = 1
         while i <= length(kids)
             n = kids[i]; i += 1
             if n.t isa CommonMark.FencedDiv              # a container: its blocks are blocks of the source
                 e = min(_last_line(n), limit)
-                walk(n, occursin(r"^\s*:{3,}\s*$", lines[e]) ? e - 1 : e)
+                tw, tws = nothing, String[]
+                _is_div(n, "table") && (tw = _table_widths(n, tws); warns === nothing || append!(warns, tws))
+                wm = _attr_esc(join(tws, "; "))
+                ta = tw !== nothing ? " widths=\"$tw\"" : isempty(tws) ? "" : " data-warn=\"$wm\" title=\"$wm\""
+                walk(n, occursin(r"^\s*:{3,}\s*$", lines[e]) ? e - 1 : e, ta)
                 continue
             end
             a, b = n.sourcepos[1][1], _last_line(n)
@@ -165,7 +193,7 @@ function _md_blocks(src::AbstractString; plain::Bool = false, caption::Union{Not
                     attrs = string(" category=\"", _attr_esc(n.t.category), "\" heading=\"", _attr_esc(n.t.title), "\"")
                     plain ? block!(kind, a, b; wrap, attrs, body = _admonition_body(lines[a+1:b])) : block!(kind, a, b; wrap, attrs)
                 else
-                    block!(kind, a, b; wrap)
+                    block!(kind, a, b; wrap, attrs = kind == "table" ? tattrs : "")
                 end
             end
         end

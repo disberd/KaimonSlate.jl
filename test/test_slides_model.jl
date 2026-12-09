@@ -88,23 +88,25 @@ include("slides_helpers.jl")
         #%% md id=r bibliography
         @book{k, author = {A, B}, title = {T}, publisher = {P}, year = {2000}}
         """
-        dir = NS._build_slides_project(_mknb(src); notes = true)
-        try
+        _with_project(_mknb(src); notes = true) do dir
             doc = read(joinpath(dir, "doc.typ"), String)
             @test occursin(r"#slide\(layout: \"center\", title: heading\(level: 2,", doc)
             @test occursin(r"#slide\(layout: \"section\", title: heading\(level: 2,", doc)
             @test occursin("#slide[\n", doc)                                  # untagged, untitled
             @test occursin("#slide(layout: \"references\")[", doc)
             @test occursin(r"#slide\(layout: \"notes\", n: 2\)\[", doc)      # slide 2 has no title
-        finally
-            rm(dir; recursive = true, force = true)
         end
         # the title slide from role-tagged metadata passes its layout
-        dir = NS._build_slides_project(_mknb("#%% md id=t title\n# Doc\n\n#%% md id=a\n## One\n"))
-        try
+        _with_project(_mknb("#%% md id=t title\n# Doc\n\n#%% md id=a\n## One\n")) do dir
             @test occursin("#slide(layout: \"title\", metablock(", read(joinpath(dir, "doc.typ"), String))
-        finally
-            rm(dir; recursive = true, force = true)
+        end
+        # A code cell with no output after the `title` cell gives no blank page after the cover
+        plan = NS._SlidePlan()
+        _with_project(_mknb("#%% md id=t title\n# Doc\n\n#%% code id=setup\nx = 1\n\n#%% md id=a\n## One\n"); plan) do dir
+            doc = read(joinpath(dir, "doc.typ"), String)
+            pages = doc[findfirst("#slide(layout: \"title\"", doc)[1]:end]     # after the preamble
+            @test count("#slide(", pages) + count("#slide[", pages) == 2   # the cover and "One"
+            @test length(plan.pages) == 2
         end
     end
 
@@ -148,8 +150,7 @@ include("slides_helpers.jl")
         :::
         ::::
         """
-        dir = NS._build_slides_project(_mknb(src))
-        try
+        _with_project(_mknb(src)) do dir
             md = join((read(joinpath(dir, f), String) for f in readdir(dir) if endswith(f, ".md")), "\n")
             @test occursin("kept text", md) && !occursin(":::", md)
             # The `width` of a column: a bare number is a percentage, as in the live deck. A column with
@@ -166,8 +167,6 @@ include("slides_helpers.jl")
             @test xs("<eqx>") ≈ [left, left + (row - gap) / 2 + gap] atol = 1   # equal columns
             rowgap = NS.deck_settings("", "").values["columns"]["row-gap"].value * u
             @test xs("<rowx>") ≈ [left, left + (row + 32u - rowgap) / 2 + rowgap] atol = 1   # the `column=2` row
-        finally
-            rm(dir; recursive = true, force = true)
         end
     end
 end

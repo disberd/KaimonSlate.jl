@@ -512,7 +512,7 @@ assign_bind!(k::PendingKernel, report::Report, name::Symbol, value) =
     assign_bind!(_await_real(k), report, name, value)
 table_page(k::PendingKernel, report::Report, table_id::AbstractString, request::AbstractDict) =
     table_page(_await_real(k), report, table_id, request)
-interpolate(k::PendingKernel, report::Report, exprs::Vector{String}; cell::AbstractString = "") =
+interpolate(k::PendingKernel, report::Report, exprs::Vector{String}; cell::AbstractString) =
     interpolate(_await_real(k), report, exprs; cell)
 harvest_docs(k::PendingKernel, report::Report, mod_names) =
     harvest_docs(_await_real(k), report, mod_names)
@@ -592,16 +592,16 @@ table_page(::InProcessKernel, ::Report, table_id::AbstractString, request::Abstr
     _provider_page(table_id, _page_request(request))
 
 """
-    interpolate(kernel, report, exprs; cell = "") -> Vector{CellOutput}
+    interpolate(kernel, report, exprs; cell) -> Vector{CellOutput}
 
 Capture each markdown `{{ expr }}` in the kernel (rich output, like a mini code
 cell). The gate kernel forwards to its worker. `cell` is the id of the markdown cell: the
 `i`-th value keeps its figure for the export under `(cell, i)` (capture.jl `_figure_remember!`).
 """
-function interpolate(k::InProcessKernel, report::Report, exprs::Vector{String}; cell::AbstractString = "")
-    isempty(cell) || _figure_forget!(cell)
+function interpolate(k::InProcessKernel, report::Report, exprs::Vector{String}; cell::AbstractString)
+    _figure_forget!(cell)
     return _in_notebook_env(k) do
-        CellOutput[_eval_capture(report_module(report), e; figure_key = isempty(cell) ? nothing : (String(cell), i))
+        CellOutput[_eval_capture(report_module(report), e; figure_key = (String(cell), i))
                    for (i, e) in enumerate(exprs)]
     end
 end

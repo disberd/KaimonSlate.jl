@@ -733,8 +733,8 @@
     const charts = _slideCharts();
     const u = parseFloat(slide.style.getPropertyValue('--u')) || 1;
     for (const c of charts) { _presentChart(c.inst, u); _ghostStart(c.inst); }
-    _fitMath(body);
-    if (_fitBody(body, charts)) body.classList.add('scroll');
+    // A scroll bar makes the body narrower: the tables with `widths` take the new width.
+    if (_fitBody(body, charts)) { body.classList.add('scroll'); _tableWidths(body); }
   }
   // The fit parameters of a slide, from the custom properties of the slide (`_fitSettings`). `textFloor`
   // and `figCap` are the deck settings `fit.text-floor` and `fit.figure-cap`; `figFloor` and `mathFloor`
@@ -807,6 +807,8 @@
   function _fitBody(body, charts) {
     const slide = body.parentNode;
     _fitSettings(slide);
+    _fitMath(body);
+    const tables = _tableWidths(body);
     const capH = FIT.figCap * slide.clientHeight;
     const figs = [...body.querySelectorAll('.slidefig, :is(.output, .md, .snap) :is(img, video)')]
       .filter(e => !e.closest('.slidefig > *') && getComputedStyle(e).position !== 'absolute');
@@ -817,6 +819,7 @@
       slide.style.setProperty('--shrink', s);
       figs.forEach(e => e.style.removeProperty('--fitw'));
       htmls.forEach(e => e.style.removeProperty('--fitk'));
+      tables.forEach(_tableCols);
       for (const c of charts) {
         const hw = (c.dom.parentElement && c.dom.parentElement.clientWidth) || c.natW;
         const k = f * Math.min(hw / c.natW, capH / c.natH);
@@ -876,6 +879,67 @@
         k.style.fontSize = (em * Math.max(FIT.mathFloor, f * 0.98)) + 'em';
       }
     }
+  }
+  // A table in a `::: {.table widths="auto 3 1 1"}` fence (`<slate-table widths>`, block_kinds.jl) has
+  // the columns of the slides PDF (`base-table`, a Typst table with `auto` and `fr` columns). Measure
+  // the width of each column of each such table at its content width, in em of the table, and keep it
+  // on the host with the table width. `_tableCols` then sets the columns for the text scale in force.
+  // Returns the hosts.
+  function _tableWidths(body) {
+    const hosts = [];
+    for (const host of body.querySelectorAll('slate-table[widths]')) {
+      const t = host.querySelector(':scope > table');
+      if (!t || !t.rows.length) continue;
+      const ws = host.getAttribute('widths').split(' ');
+      let cg = t.querySelector(':scope > colgroup');
+      if (!cg || cg.children.length !== ws.length) {
+        if (cg) cg.remove();
+        cg = document.createElement('colgroup');
+        ws.forEach(() => cg.appendChild(document.createElement('col')));
+        t.prepend(cg);
+      }
+      t.classList.add('tw-measure');
+      const nat = [...t.rows[0].cells].map(c => c.getBoundingClientRect().width);
+      t.classList.remove('tw-measure');
+      const em = parseFloat(getComputedStyle(t).fontSize);
+      host._tw = { t, cg, ws, nat: nat.map(w => w / em), W: host.clientWidth };
+      _tableCols(host);
+      hosts.push(host);
+    }
+    return hosts;
+  }
+  // Set the columns of a measured table (`_tableWidths`) for its text size now. The widths go on the
+  // `<colgroup>` as `--w`, which notebook.css reads on a slide only. A cell of an `auto` column that
+  // keeps its width has `tw-auto` and does not wrap, as in Typst: its text is not exactly in
+  // proportion to the text size, so at another text scale the measured width can be short by a
+  // fraction of a pixel.
+  function _tableCols(host) {
+    const { t, cg, ws, nat, W } = host._tw;
+    const { w, wrap } = _colWidths(ws, nat, W / parseFloat(getComputedStyle(t).fontSize));
+    w.forEach((x, i) => cg.children[i].style.setProperty('--w', x + 'em'));
+    for (const r of t.rows) [...r.cells].forEach((c, i) => c.classList.toggle('tw-auto', ws[i] === 'auto' && !wrap[i]));
+  }
+  // The column widths of Typst for the `widths` entries `ws`, the content widths `nat` of the columns
+  // and the table width `W`, all in em. An `auto` column takes its content width and the numbers share
+  // the rest in proportion. When the `auto` columns are wider than the table, the number columns get 0
+  // and the `auto` columns share the table width as Typst shares it: a column narrower than an equal
+  // share keeps its width, and each other column gets an equal share of the rest and wraps (`wrap`).
+  function _colWidths(ws, nat, W) {
+    const auto = ws.map(x => x === 'auto');
+    let sumA = 0, sumN = 0;
+    ws.forEach((x, i) => { if (auto[i]) sumA += nat[i]; else sumN += parseFloat(x); });
+    const w = ws.map((x, i) => auto[i] ? nat[i] : sumA <= W ? (W - sumA) * parseFloat(x) / sumN : 0);
+    const wrap = ws.map(() => false);
+    if (sumA <= W) return { w, wrap };
+    let fair = -Infinity, rest = W, n = auto.filter(Boolean).length, changed = true;
+    while (changed && n > 0) {
+      changed = false;
+      const last = fair;
+      fair = rest / n;
+      ws.forEach((_, i) => { if (auto[i] && nat[i] <= fair && nat[i] > last) { rest -= nat[i]; n--; changed = true; } });
+    }
+    ws.forEach((_, i) => { if (auto[i] && nat[i] > fair) { w[i] = fair; wrap[i] = true; } });
+    return { w, wrap };
   }
   function _sizeCanvas(slide, vw, vh) {
     const [W, H] = _canvasSize();
@@ -1380,7 +1444,7 @@
     deck.style.display = '';
     deck.dataset.style = _deckStyle();
     _mountSlide(D.idx);
-    if (window._syncChartPalette) window._syncChartPalette();   // the charts take the deck's figure palette
+    window._syncChartPalette();   // the charts take the deck's figure palette
     // The deck font can come in after the first fit (`font-display: swap`): fit again once it is in.
     document.fonts.ready.then(() => { if (D.open) _relayout(); });
     _emit('enter');
@@ -1405,7 +1469,7 @@
     if (D.laser) deckLaser();
     if (D.draw) deckDraw();
     document.body.classList.remove('presenting');
-    if (window._syncChartPalette) window._syncChartPalette();   // the charts go back to the UI theme
+    window._syncChartPalette();   // the charts go back to the UI theme
     const deck = document.getElementById('deck');
     if (deck) { deck.style.display = 'none'; deck.classList.remove('black-on'); }
     if (D.fs && document.exitFullscreen) { try { document.exitFullscreen(); } catch (e) {} D.fs = false; }
@@ -1641,8 +1705,6 @@
   function _fitPreview(slide) {
     const body = slide.querySelector('.slide-body');
     slide.style.setProperty('--shrink', 1);
-    _fitSettings(slide);
-    _fitMath(body);
     const host = slide.parentNode;
     if (_fitBody(body, [])) host.dataset.atFloor = '1'; else delete host.dataset.atFloor;
   }
@@ -1887,7 +1949,7 @@
   // charts in the deck's figure palette (core.js `_syncChartPalette`). The state can come in before
   // this file runs, so the palette is synced here too.
   window._onDeck = () => D.open || !!DECK_AT || IS_PRESENTER;
-  if (window._syncChartPalette) window._syncChartPalette();
+  window._syncChartPalette();
   if (DECK_AT && !IS_PRESENTER) {
     const q = new URLSearchParams(location.search);
     if (q.get('shot') === '1') document.documentElement.classList.add('deck-shot');

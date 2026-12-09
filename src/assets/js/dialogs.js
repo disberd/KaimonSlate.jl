@@ -543,6 +543,15 @@ function _resolveExportTheme(pick) {
     override: pick !== 'asis'
   };
 }
+// Fetch an export, save it and show its warnings. Returns false after it showed an error.
+async function _fetchExport(url, ext, what) {
+  _pdfShowWarnings([]);
+  const r = await fetch(_apipath(url));
+  if (!r.ok) { await alertDark(what + ' failed:\n' + (await r.text())); return false; }
+  _saveBlob(await r.blob(), ext);
+  _pdfShowWarnings(JSON.parse(r.headers.get('X-Slate-Warnings') || '[]'));
+  return true;
+}
 async function _runPdfExport() {
   const { theme, charttheme, override } = _resolveExportTheme(document.getElementById('pdftheme').value);
   const [style, columns] = document.getElementById('pdflayout').value.split('|');
@@ -562,11 +571,7 @@ async function _runPdfExport() {
     // explicit source=1 whenever the picker is not `hidden`.
     const qs = '?theme=' + theme + '&charttheme=' + charttheme + (override ? '&override=1' : '') + '&style=' + style + '&columns=' + columns + '&body=' + body + '&code=' + code + (params ? '&params=1' : '')
       + (slides ? '&layout=slides' + (code !== 'hidden' ? '&source=1' : '') : '') + (notes ? '&notes=1' : '') + _outputsQS();
-    _pdfShowWarnings([]);
-    const r = await fetch(_apipath('/api/export.pdf') + qs);
-    if (!r.ok) { await alertDark('PDF export failed:\n' + (await r.text())); return; }
-    _saveBlob(await r.blob(), '.pdf');
-    _pdfShowWarnings(JSON.parse(r.headers.get('X-Slate-Warnings') || '[]'));
+    if (!await _fetchExport('/api/export.pdf' + qs, '.pdf', 'PDF export')) return;
     if (typst) {                                        // also fetch the editable Typst project bundle
       const tr = await fetch(_apipath('/api/export.typ') + qs);
       tr.ok ? _saveBlob(await tr.blob(), '.typ.tar.gz') : await alertDark('Typst bundle failed:\n' + (await tr.text()));
@@ -575,10 +580,10 @@ async function _runPdfExport() {
   finally { hideLoading(); }
 }
 // The export warnings of the last PDF (the hub sends them in `X-Slate-Warnings`), for example a
-// slide that does not fit at the smallest text size. The PDF is written all the same.
+// slide that does not fit at the text floor. The PDF is written all the same.
 function _pdfShowWarnings(list) {
   const ul = document.getElementById('pdfwarns');
-  ul.innerHTML = list.map(w => '<li>' + window._ic('alert') + ' ' + _esc(w) + '</li>').join('');
+  ul.innerHTML = list.map(w => '<li>⚠ ' + _esc(w) + '</li>').join('');
   document.getElementById('pdfwarnrow').style.display = list.length ? '' : 'none';
 }
 // Layout "as presented": the hub prints the live deck in headless Chrome, in the palette the Theme
@@ -590,10 +595,7 @@ async function _runDeckPrint() {
   try {
     const { charttheme } = _resolveExportTheme(document.getElementById('pdftheme').value);
     const steps = document.getElementById('pdfsteps').value;
-    const r = await fetch(_apipath('/api/export.pdf') + '?layout=present&slatetheme=' + encodeURIComponent(charttheme) + '&steps=' + steps);
-    if (!r.ok) { await alertDark('PDF export failed:\n' + (await r.text())); return; }
-    _saveBlob(await r.blob(), '.pdf');
-    _pdfShowWarnings(JSON.parse(r.headers.get('X-Slate-Warnings') || '[]'));
+    await _fetchExport('/api/export.pdf?layout=present&slatetheme=' + encodeURIComponent(charttheme) + '&steps=' + steps, '.pdf', 'PDF export');
   } catch (e) { await alertDark('PDF export failed: ' + e); }
   finally { hideLoading(); }
 }
@@ -607,11 +609,7 @@ async function _runExporter(name) {
   showLoading('Exporting the deck…');
   try {
     const { theme, charttheme } = _resolveExportTheme(document.getElementById('pdftheme').value);
-    _pdfShowWarnings([]);
-    const r = await fetch(_apipath('/api/export/' + encodeURIComponent(name)) + '?theme=' + theme + '&charttheme=' + encodeURIComponent(charttheme));
-    if (!r.ok) { await alertDark('Export failed:\n' + (await r.text())); return; }
-    _saveBlob(await r.blob(), '.' + x.ext);
-    _pdfShowWarnings(JSON.parse(r.headers.get('X-Slate-Warnings') || '[]'));
+    await _fetchExport('/api/export/' + encodeURIComponent(name) + '?theme=' + theme + '&charttheme=' + encodeURIComponent(charttheme), '.' + x.ext, 'Export');
   } catch (e) { await alertDark('Export failed: ' + e); }
   finally { hideLoading(); }
 }

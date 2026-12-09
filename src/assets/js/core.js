@@ -163,7 +163,7 @@ window._renderInterpChartSvg = function (cellId, themeName, index, width, height
   const spec = cell && cell.echarts && cell.echarts[index];
   if (!spec) return '';
   const sz = spec.__size || {};
-  const extra = present && window._deckChartOpts ? window._deckChartOpts(spec) : null;
+  const extra = present ? window._deckChartOpts(spec) : null;
   return _chartSvg(spec, themeName, width, (typeof sz.height === 'number' && sz.height) || height, extra);
 };
 // Draw `spec` offscreen as SVG at `w` × `h` px in the palette `themeName`, with the option `extra`

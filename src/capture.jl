@@ -335,26 +335,27 @@ end
 
 The picture of the figure that output `slot` of cell `cellid` showed, from its figure hook
 (`slate_export_figure`). The hook gets each MIME of `mimes` in order; the first form that it writes
-wins: `(; held = true, mime, bytes)`. `(; held = false)` when no value is kept for the output, and
-`(; held = true, mime = "")` when the value has no hook or each call declines. A call that throws
-stops the search: `(; held = true, mime = "", error, type)`, with the first line of the error and the
-type of the value.
+wins: `(; held = true, mime, bytes)`. The result always has the fields `(; held, mime, bytes, error, type)`;
+a field that does not apply is empty. `held` is false when no value is kept for the output, and `mime`
+is empty when the value has no hook or each call declines. A call that throws stops the search: `mime`
+is empty, `error` is the first line of the error and `type` is the type of the value.
 """
 function figure_export(cellid::AbstractString, slot::Integer, mimes, ctx)
+    res(held; mime = "", bytes = UInt8[], error = "", type = "") = (; held, mime, bytes, error, type)
     x = _figure_held(cellid, slot)
-    x === nothing && return (; held = false)
-    _has_figure_hook(x) || return (; held = true, mime = "")
+    x === nothing && return res(false)
+    _has_figure_hook(x) || return res(true)
     for m in mimes
         io = IOBuffer()
         ok = try
             Base.invokelatest(SlateExtensionsBase.slate_export_figure, io, MIME(m), x, ctx) === true
         catch e
             msg = strip(sprint(showerror, e))
-            return (; held = true, mime = "", error = String(first(split(msg, '\n'))), type = string(typeof(x)))
+            return res(true; error = String(first(split(msg, '\n'))), type = string(typeof(x)))
         end
-        ok && return (; held = true, mime = String(m), bytes = take!(io))
+        ok && return res(true; mime = String(m), bytes = take!(io))
     end
-    return (; held = true, mime = "")
+    return res(true)
 end
 
 """The picture of the figure that output `slot` of `cell` showed, from its figure hook (`figure_export`):
@@ -369,8 +370,7 @@ function __slate_export_figure(; cell::String = "", slot::Int = 0, mimes::Vector
                                             slate_palette, dark, text_size = Float64(text_size),
                                             roles = Dict{String,String}(String(k) => String(v) for (k, v) in roles))
     r = figure_export(cell, slot, String[String(m) for m in mimes], ctx)
-    return (; held = r.held, mime = get(r, :mime, ""), b64 = haskey(r, :bytes) ? Base64.base64encode(r.bytes) : "",
-            error = get(r, :error, ""), type = get(r, :type, ""))
+    return (; r.held, r.mime, b64 = Base64.base64encode(r.bytes), r.error, r.type)
 end
 
 # A layer with this many elements goes into the PDF as an image (at twice its size) rather than as

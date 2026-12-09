@@ -18,18 +18,24 @@ let bad = 0;
 const ok = (cond, m) => { if (!cond) { console.error('fit_search: ' + m); bad++; } };
 const grab = (s, re, where) => { const m = s.match(re); if (!m) { console.error('fit_search: ' + re + ' is gone from ' + where); process.exit(2); } return m; };
 
-const code = grab(src, /\n  const FIT = [^\n]*/, 'slides.js')[0] + grab(src, /\n  function _fitSearch\([\s\S]*?\n  \}/, 'slides.js')[0];
-const { FIT, _fitSearch } = (0, eval)('(function () {' + code + '\nreturn { FIT, _fitSearch }; })')();
+// `_fitSettings` reads the parameters from the computed style of a slide: a stub gives it the custom
+// properties of the deck CSS.
+const props = {};
+const code = grab(src, /\n  const FIT = [^\n]*/, 'slides.js')[0] + grab(src, /\n  function _fitSettings\([\s\S]*?\n  \}/, 'slides.js')[0] +
+  grab(src, /\n  function _fitSearch\([\s\S]*?\n  \}/, 'slides.js')[0];
+const { FIT, _fitSettings, _fitSearch } =
+  (0, eval)('(function (getComputedStyle) {' + code + '\nreturn { FIT, _fitSettings, _fitSearch }; })')(() => ({ getPropertyValue: k => props[k] }));
 
 // ── the same numbers as the PDF deck ──
 // The text floor and the figure cap of the deck settings, the figure floor and the math floor of
 // deck_settings.jl. The live deck reads all four from the deck CSS.
 const fit = grab(toml, /\n\[fit\]\ntext-floor = ([\d.]+)\nfigure-cap = ([\d.]+)\n/, 'deck-settings.toml');
-FIT.textFloor = +fit[1]; FIT.figCap = +fit[2];
 const fixed = grab(jl, /\nconst _FIT_FIG_FLOOR = ([\d.]+)\nconst _FIT_MATH_FLOOR = ([\d.]+)\n/, 'deck_settings.jl');
-FIT.figFloor = +fixed[1]; FIT.mathFloor = +fixed[2];
-ok(['text-floor', 'figure-floor', 'figure-cap', 'math-floor'].every(k => src.includes(`getPropertyValue('--deck-fit-${k}')`)),
-   'slides.js does not read the fit parameters');
+Object.assign(props, { '--deck-fit-text-floor': fit[1], '--deck-fit-figure-cap': fit[2],
+                       '--deck-fit-figure-floor': fixed[1], '--deck-fit-math-floor': fixed[2] });
+_fitSettings({});
+ok(FIT.textFloor === +fit[1] && FIT.figCap === +fit[2] && FIT.figFloor === +fixed[1] && FIT.mathFloor === +fixed[2],
+   'the fit parameters are not the custom properties of the slide: ' + JSON.stringify(FIT));
 
 // A model slide: text `T` tall at s = 1 and figures `F` tall at f = 1, stacked (or side by side) in
 // a body `R` tall. `over` returns the overflow, as `_fitBody` does.
@@ -58,6 +64,15 @@ ok(r.atFloor && r.f === 1, 'at the floor, figures that gain nothing keep full si
 
 r = _fitSearch(beside(1200, 500, 900));
 ok(r.s < 1 && r.f === 1 && !r.atFloor, 'a figure beside a taller column of text keeps full size: ' + JSON.stringify(r));
+
+// Fixed text (`fit.text = "fixed"`) is a text floor of 1: the text keeps full size, the figures still
+// get smaller, and a slide that its figures cannot save is at the floor.
+props['--deck-fit-text-floor'] = '1';
+_fitSettings({});
+r = _fitSearch(stacked(600, 600, 900));
+ok(r.s === 1 && r.f < 1 && r.f >= FIT.figFloor && !r.atFloor, 'with fixed text the figures shrink: ' + JSON.stringify(r));
+r = _fitSearch(stacked(1000, 300, 900));
+ok(r.s === 1 && r.atFloor, 'with fixed text a slide of too much text is at the floor: ' + JSON.stringify(r));
 
 if (bad) process.exit(1);
 console.log('fit_search: ok');

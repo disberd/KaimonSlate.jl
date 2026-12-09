@@ -2053,8 +2053,7 @@ end
 
 # Read a field tolerant of a NamedTuple (local) or a Dict/JSON3 shape (off the gate) — for extension
 # manifest entries (`(; id, js)`), which arrive as JSON3 objects across the gate.
-_manifest_field(e, f::Symbol) = e isa AbstractDict ? get(e, f, get(e, String(f), nothing)) :
-                                (hasproperty(e, f) ? getproperty(e, f) : nothing)
+_manifest_field(e, f::Symbol) = ReportEngine._wire_field(e, f)
 
 # Add/replace one front-end script in a notebook's sticky registry, deduped by `id` (a re-declaration
 # replaces in place; declaration order is otherwise preserved). An empty/missing `id` keys on the

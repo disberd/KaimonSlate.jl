@@ -61,13 +61,10 @@ include("slides_helpers.jl")
         # The records of a slides project of `src` with the deck template source `tpl`.
         function records(tpl)
             nb = _mknb(src)
-            nb.deck_template = (; hash = "h", source = tpl, settings = "", files = Dict{String,Vector{UInt8}}(), body_width = nothing)
-            dir = NS._build_slides_project(nb)
-            try
+            nb.deck_template = _tpl(; source = tpl)
+            _with_project(nb) do dir
                 q(label) = NS._typst_query(joinpath(dir, "doc.typ"), label)
-                return (; ratio = only(q("<cap>")) / only(q("<body>")), probe = q("<probe>"), warns = NS._draw_warnings(q("<slate>")))
-            finally
-                rm(dir; recursive = true, force = true)
+                (; ratio = only(q("<cap>")) / only(q("<body>")), probe = q("<probe>"), warns = NS._draw_warnings(q("<slate>")))
             end
         end
         # The base deck: a caption is `caption.size` of the body text, and no key warns.
@@ -88,7 +85,7 @@ include("slides_helpers.jl")
         try
             pdf = joinpath(dir, "out.pdf")
             NS._typst_compile(joinpath(dir, "doc.typ"), pdf)
-            words = read(`pdftotext -bbox $pdf -`, String)
+            words = read(`$(Poppler_jll.pdftotext()) -bbox $pdf -`, String)
             x(w) = parse(Float64, match(Regex("xMin=\"([\\d.]+)\"[^>]*>$w</word>"), words)[1])
             @test x("Heads") - x("Body") ≈ 9 atol = 0.1
             @test x("The") - x("Body") ≈ 9 atol = 0.1
@@ -104,16 +101,52 @@ include("slides_helpers.jl")
         mark(k) = "<!--raw-typst #context [#metadata(here().position().y.pt()) <$k>]-->"
         nb = _mknb("#%% md id=a\n## A\n\n> Key$(mark("k1")) message.\n\n#%% md id=b\nNext$(mark("k2")) cell.\n\n" *
                    "#%% md id=c\n## B\n\n| a |\n|---|\n| 1 |\n\n#%% md id=d\nNext cell.\n")
-        dir = NS._build_slides_project(nb)
-        try
+        _with_project(nb) do dir
             doc = joinpath(dir, "doc.typ")
             y(k) = only(NS._typst_query(doc, "<$k>")) / (720 / 1920)      # in u
             s = NS.deck_settings("", "").values
             line = s["text"]["size"].value * s["text"]["line-height"]
             @test y("k2") - y("k1") ≈ line + s["key-message"]["pad-y"].value + s["rhythm"]["cell-gap"].value atol = 0.5
             @test count("#mdcell(tight: true)[", read(doc, String)) == 2  # the cell that ends with the table too
-        finally
-            rm(dir; recursive = true, force = true)
+        end
+    end
+
+    # A `::: {.table widths="…"}` fence around a table: the page gets the widths on the table element,
+    # and the slides PDF draws `auto` and `fr` columns, for a markdown cell and for the markdown output
+    # of a code cell. Widths that do not fit the table give an outline on the page, an export warning,
+    # and the base column widths.
+    @testset "table widths: the page, the PDF columns, a warning" begin
+        tbl = "| Label | b | c |\n|---|---|---|\n| one | 2 | 3 |\n"
+        fence(w) = "::: {.table widths=\"$w\"}\n\n$tbl\n:::\n"
+        @test occursin("<slate-table widths=\"auto 3 1\">", R.markdown_html(fence("auto 3 1.0")))
+        h = R.markdown_html(fence("auto 3"))
+        @test occursin("<slate-table data-warn=", h) && !occursin("<slate-table widths", h)
+        for bad in ("auto 3", "auto auto auto", "auto 0 1", "auto x 1")
+            w = String[]
+            R._md_kinds(fence(bad); warns = w)
+            @test length(w) == 1
+        end
+        nb = _hooknb("#%% md id=a\n## A\n\n$(fence("auto 3 1"))\n#%% md id=b\n## B\n\n$(fence("auto 3"))\n" *
+                     "#%% code id=c\nimport Markdown\nMarkdown.parse($(repr(fence("1 auto 2"))))\n")
+        warns = String[]
+        _with_project(nb; warnings = warns) do dir
+            out = IOBuffer()
+            NS._typst_run("query", joinpath(dir, "doc.typ"), ["table", "--field", "columns"]; out)
+            cols = JSON.parse(String(take!(out)))
+            @test ["auto", "3fr", "1fr"] in cols && ["1fr", "auto", "2fr"] in cols
+            # Cell b keeps the base column widths: the base rule rebuilds its table with `fr` columns only.
+            @test count(c -> length(c) == 3 && all(endswith("fr"), c), cols) == 1
+        end
+        @test count(w -> startswith(w, "Cell b:") && occursin("has 2 entries", w), warns) == 1
+    end
+
+    # The slides PDF finds the block kinds before it drops the fence lines, as the live view does: an
+    # image in each of two `::: step` fences is two figures, not one paragraph of two inline images.
+    @testset "an image in a ::: step fence is a figure in the slides PDF" begin
+        svg = """<svg xmlns="http://www.w3.org/2000/svg" width="300" height="100"/>"""
+        nb = _assetnb("#%% md id=a\n## A\n\n::: step\n![a](a.svg)\n:::\n::: step\n![b](b.svg)\n:::\n", "a.svg" => svg, "b.svg" => svg)
+        _with_project(nb) do dir
+            @test count(r"#blk\(\d+, \"figure\"", read(joinpath(dir, "doc.typ"), String)) == 2
         end
     end
 end

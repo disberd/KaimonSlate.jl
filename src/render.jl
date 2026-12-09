@@ -470,6 +470,24 @@ function _md_spliced(src::AbstractString, interps = CellOutput[]; prose = identi
     return tmpl, exprs
 end
 
+# `_md_kinds` gives the same text for the same source on each state push, so keep the last answers.
+# The key holds the figure answers, because `figure` is a new closure on each call. The hub renders on
+# several threads, so a lock guards the table.
+# ponytail: the table is emptied when it holds 512 entries; use an LRU if a hub shows more cells.
+const _KINDS_MEMO = Dict{Tuple{String,Union{Nothing,Int},Vector{Bool}},String}()
+const _KINDS_LOCK = ReentrantLock()
+function _md_kinds_memo(src::String, caption, figs::Vector{Bool})
+    key = (src, caption === nothing ? nothing : Int(caption), figs)
+    v = @lock _KINDS_LOCK get(_KINDS_MEMO, key, nothing)
+    v === nothing || return v
+    v = _md_kinds(src; caption, figure = i -> i <= length(figs) && figs[i])
+    @lock _KINDS_LOCK begin
+        length(_KINDS_MEMO) >= 512 && empty!(_KINDS_MEMO)
+        _KINDS_MEMO[key] = v
+    end
+    return v
+end
+
 # Render markdown, splicing each `{{ expr }}` capture in. A markdown value is prose: its text goes
 # into the source before parsing, so its headings, lists, tables and links are the cell's own.
 # Other self-contained outputs (image / HTML / LaTeX / scalar) embed directly; echarts & interactive
@@ -526,8 +544,8 @@ function _md_html(src::AbstractString, interps = CellOutput[]; prose = identity,
     # Each block of a kind gets its `<slate-…>` element (block_kinds.jl). The markdown values are in
     # the source already, so this one call covers them. A `{{ }}` value alone in its paragraph is a
     # figure when it draws a picture, a chart or a component (`_is_figure_value`).
-    isfig(i) = i <= length(interps) && _is_figure_value(interps[i])
-    s = _md_kinds(_quote_fence_values(String(take!(b))); caption, figure = isfig)
+    figs = Bool[i <= length(interps) && _is_figure_value(interps[i]) for i in 1:length(exprs)]
+    s = _md_kinds_memo(_quote_fence_values(String(take!(b))), caption, figs)
     ast = _md_parser()(s)
     _style_groups!(ast)
     html = CommonMark.html(ast)

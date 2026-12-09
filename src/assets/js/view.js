@@ -180,7 +180,7 @@ function applyDeckSettings(state) {
   let el = document.getElementById('slate-deck-settings');
   if (!el) { el = document.createElement('style'); el.id = 'slate-deck-settings'; document.head.appendChild(el); }
   if (el.textContent !== css) el.textContent = css;
-  if (window._syncChartPalette) window._syncChartPalette();
+  window._syncChartPalette();
 }
 
 window._slateFEInjected = window._slateFEInjected || new Set();
