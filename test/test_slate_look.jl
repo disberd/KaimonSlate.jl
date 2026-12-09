@@ -46,7 +46,7 @@ const RE = ReportEngine
     end
 
     @testset "Julia palettes mirror the CSS theme blocks — golden parity" begin
-        css = read(joinpath(@__DIR__, "..", "src", "assets", "notebook.css"), String)
+        css = read(joinpath(@__DIR__, "..", "src", "assets", "theme.css"), String)
         function vars(sel)
             m = match(Regex(sel * "\\s*\\{(.*?)\\}", "s"), css)   # the FIRST block of the selector
             @test m !== nothing
