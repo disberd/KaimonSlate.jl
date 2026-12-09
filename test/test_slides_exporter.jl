@@ -285,7 +285,7 @@ _plain(_) = false
             png = only(b for b in NS.exporter_deck(nb; figure_mimes = ["image/png"])["slides"][1]["blocks"] if b["cell"] == "xv")
             @test only(png["forms"]) == ("image/png", FigHook.PNG)
             # The hook draws each type once: the SVG of the Typst pass is the SVG form, and a clip type is not asked.
-            cnb = _hooknb("#%% code id=xc\nFigHook.Counted()\n")
+            cnb = _hooknb("#%% code id=xc\nFigHook.Two()\n")
             FigHook.CALLS[] = 0
             NS.exporter_deck(cnb; figure_mimes = ["image/svg+xml", "image/png", "video/mp4"])
             @test FigHook.CALLS[] == 2
