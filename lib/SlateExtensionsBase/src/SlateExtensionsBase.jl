@@ -42,6 +42,7 @@ enrich the listing (tagline, categories, icon, screenshots, a starter snippet), 
 module SlateExtensionsBase
 
 import Base64   # stdlib — WebPage(obscure=true) base64 packaging
+import CRC32c   # stdlib — the directory key in an `ext_asset_url`
 import SHA      # stdlib — the hash of a deck template
 
 include("controls.jl")

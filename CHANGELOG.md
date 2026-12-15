@@ -117,6 +117,9 @@ were written when they went out. They are marked.
   The `:::` and `. . .` lines of a markdown output of a code cell no longer print as text.
 - A code cell with no output right after the `title` cell no longer gives a blank page after the cover in the PDF deck and an
   exporter. A slide with no title and nothing to draw has no page.
+- Two open notebooks that load different copies of one package each get the `provide_assets!` files
+  of their own copy on the live page. The files of one copy went to both pages. This needs a
+  SlateExtensionsBase with the directory key in `ext_asset_url`.
 
 ## [2.6.0] - 2026-12-02
 
