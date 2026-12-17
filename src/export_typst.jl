@@ -549,7 +549,7 @@ function _typst_preamble(title::AbstractString; style::AbstractString = "article
       body
     })
     #let mdhtml = (slate-admonition: admonition, slate-key-message: (attrs, body) => body, slate-caption: (attrs, body) => body,
-      slate-figure: (attrs, body) => body, slate-table: (attrs, body) => body)
+      slate-figure: (attrs, body) => body, slate-table: (attrs, body) => body, slate-color: (attrs, body) => body)
     $(_CITE_SHOW)
     #let titleblock(t) = { align(center, text(size: $(st.titlesize), weight: "bold", fill: $(p.title), t)); v(2pt); line(length: 100%, stroke: 0.5pt + $(p.rule)); v(10pt) }
     #let metablock(title, subtitle, byline, abstract) = {
@@ -856,7 +856,13 @@ function _typst_preamble_slides(title::AbstractString; syntax::AbstractString = 
     // key message gets the content of its block quote. A plain admonition is a block quote with its
     // heading in bold. A figure gets its function when its size is known (the label `<slate-figure>`,
     // see `drawfig`).
+    #let deck-color(n) = settings.palette.at(n, default: settings.roles.at(n, default: none))
     #let slate-html(draw, own) = (
+      slate-color: (attrs, body) => {
+        let n = attrs.at("name", default: "")
+        let c = if n.contains(regex("^$(ReportRender._INLINE_RGB)\$")) { rgb(n) } else { deck-color(n) }
+        if c == none { body } else { text(fill: c, body) }
+      },
       slate-key-message: (attrs, body) => draw-kind(draw, own, "key-message", attrs + (body: { show quote.where(block: true): q => q.body; body }), body),
       slate-caption: (attrs, body) => draw-kind(draw, own, "caption", attrs + (body: body), body),
       slate-admonition: (attrs, body) => draw-kind(draw, own, "admonition", attrs + (body: body),
@@ -1120,7 +1126,7 @@ function _typst_preamble_slides(title::AbstractString; syntax::AbstractString = 
       if row { context if RHYTHM.get() { block(above: 0em, below: 0em, g) } else { g } } else { g }
     }
     // A `:::: grid` group (`_print_slidegrid`): its tracks and its gap (the deck setting `grid.gap` by
-    // default) between the columns and between the rows, as the CSS grid of the live deck. `gridfill`
+    // default) between the columns and between the rows, as the CSS grid of the live deck. `deck-color`
     // reads the colour word of a grid cell: a palette name, else a colour role, else no paint. A grid
     // cell with a fill has the pad `grid.pad`. `marks` are the marks of the cell (`cellmark`). The
     // body is in a block, which the cell aligns as one: Typst puts a `place` at the start of a cell at
@@ -1128,9 +1134,8 @@ function _typst_preamble_slides(title::AbstractString; syntax::AbstractString = 
     // of a `middle` or `bottom` cell (`slate-mark`) would be at the top of the cell, not at its text.
     #let slidegrid(columns: (1fr,), gap: settings.grid.gap, ..cells) = grid(columns: columns,
       column-gutter: gap, row-gutter: gap, ..cells.pos())
-    #let gridfill(n) = settings.palette.at(n, default: settings.roles.at(n, default: none))
     #let gridcell(fill: none, align: left + top, size: none, marks, body) = grid.cell(align: align,
-      fill: if fill == none { none } else { gridfill(fill) }, inset: if fill == none { 0 * u } else { settings.grid.pad },
+      fill: if fill == none { none } else { deck-color(fill) }, inset: if fill == none { 0 * u } else { settings.grid.pad },
       { marks; block(width: 100%, if size == none { body } else { set text(size: size * 1em); body }) })
     // The marks of a grid cell, with the marks on (see `slate-mark`): its top left and bottom right
     // corners inside its pad, as `(kind: "gridcell", frag, path, end, pad, page, x, y)` in `u`.
@@ -1365,6 +1370,8 @@ end
 # which is strictly worse than the plain-code-block treatment an UNCLAIMED fence gets.
 function _interp_typst_md(expr, o, figfile)
     figfile === nothing || return string("\n\n![](", figfile, ")\n\n")
+    md = ReportRender._markdown_output(o)
+    md === nothing || return md
     t = _interp_typst_text(o)
     isempty(t) || return t
     fence = ReportEngine._fence_call(expr)
@@ -3610,7 +3617,6 @@ function _build_slides_project(nb::LiveNotebook; theme::AbstractString = "dark",
         fm = report_frontmatter(nb.report)
         citekeys = Set(e.key for e in bibliography_index(nb.report, dirname(abspath(nb.path))))
         figidx = figure_index(nb.report)
-        arg(s) = isempty(strip(s)) ? "none" : "\"" * _typ_str(s) * "\""
         bycell = Dict(c.id => c for c in cells)
         deck = slide_deck(nb; level = level, drop = c -> c.id in fm.skip || :bibliography in c.flags)
         plan.deck = deck
@@ -3629,14 +3635,22 @@ function _build_slides_project(nb::LiveNotebook; theme::AbstractString = "dark",
                                   (cell = tc, src = fm.rest, interpbase = _md_interp_count(tc.source) - _md_interp_count(fm.rest));
                                   blk = _block_printer(plan, tsi, 0, (cell = tc.id, row = 1, column = 1)), fragkw...)
             end
-            meta = string("metablock(", arg(fm.title), ", ", arg(fm.subtitle), ", ", arg(fm.byline), ", ", arg(fm.abstract), ")")
+            # Keep plain regions literal. Only a region with colour markup needs a Markdown reader.
+            function region_arg(name, text)
+                isempty(strip(text)) && return "none"
+                md = ReportRender._inline_colours(text)
+                plan.texts[(tsi, name)] = md
+                md == text && return "\"$(_typ_str(text))\""
+                file = "cover-$name.md"
+                write(joinpath(dir, file), md)
+                return _md_render(file)
+            end
+            meta = string("metablock(", region_arg("title", fm.title), ", ", region_arg("subtitle", fm.subtitle),
+                          ", ", region_arg("byline", fm.byline), ", ", region_arg("abstract", fm.abstract), ")")
             print(io, "#SUBLEVEL.update(", fm.sublevel, ")\n")   # the heading level of the subtitle, for `metablock`
             print(io, "#slide(layout: \"title\", ", position(rio) == 0 ? meta : string("metarest(", meta, ", [\n", String(take!(rio)), "])"), ")\n\n")
             haskey(bycell, fm.rolecell) && _error_warnings!(warnings, tsi, [(bycell[fm.rolecell], nothing, 0)])
             push!(plan.pages, tsi)
-            for (name, text) in (("title", fm.title), ("subtitle", fm.subtitle), ("byline", fm.byline), ("abstract", fm.abstract))
-                isempty(strip(text)) || get!(plan.texts, (tsi, name), String(text))
-            end
         end
         titles = fill("", length(deck))   # per slide: its `title: …` argument, or "" without a title
         for (si, sl) in enumerate(deck)

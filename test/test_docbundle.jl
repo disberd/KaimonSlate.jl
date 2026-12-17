@@ -98,9 +98,14 @@ end
         @test occursin("customElements.define(\"slate-cell\"", rt)
         @test occursin("_slateMountCharts", rt) && occursin(".exp-table", rt)
 
+        # Documenter does not know the colour syntax. The embedded cell keeps the emphasis.
+        first(nb.report.cells).source = "Period: [**{{ period }}**]{.accent}"
         # Re-rendering replaces the bundle whole, and leaves no staging directory behind.
         write(joinpath(out, "stale.txt"), "x")
-        NS.export_doc_bundle(nb, out)
+        updated = NS.export_doc_bundle(nb, out)
+        coloured = first(updated["cells"])
+        @test !coloured["native"]
+        @test occursin("<strong>", JSON.parsefile(joinpath(out, coloured["file"]))["html"])
         @test !isfile(joinpath(out, "stale.txt"))
         @test !any(startswith(".oscillator.tmp-"), readdir(dirname(out)))
     end

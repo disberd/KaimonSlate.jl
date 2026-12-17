@@ -262,6 +262,10 @@ _plain(_) = false
             ct = only(r for r in c["regions"] if r["name"] == "title")
             @test ct["lineheight"] ≈ 1.1 * ct["size"]
             @test c["layout"] == "title"                     # the PDF draws it with the title layout; no tag says else
+            cover = _mknb("#%% md id=t title\n# [Mission]{.accent}\n\n## [Status]{#0aa}\n")
+            regions = only(NS.exporter_deck(cover)["slides"])["regions"]
+            @test only(r["text"] for r in regions if r["name"] == "title") == "<slate-color name=\"accent\">Mission</slate-color>"
+            @test only(r["text"] for r in regions if r["name"] == "subtitle") == "<slate-color name=\"#0aa\">Status</slate-color>"
             # The title of a slide is the text that the PDF draws: its `{{ }}` values are resolved.
             s = only(NS.exporter_deck(_hooknb("#%% md id=f\n## Fine {{ 1 + 1 }}\n\nText.\n"))["slides"])
             @test s["title"]["text"] == "Fine 2" && only(r["text"] for r in s["regions"] if r["name"] == "title") == "Fine 2"

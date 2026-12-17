@@ -52,6 +52,58 @@ include("slides_helpers.jl")
         @test occursin(":where(.deck-slide slate-admonition[category=\"aside\"]) { --deck-admonition-accent: #123456; }", css)
     end
 
+    @testset "inline colours in slide prose" begin
+        h = R.markdown_html("> **[91.0 %]{.red}** and [*low*]{.accent}. [Details](https://example.org)")
+        @test occursin("<slate-key-message>", h)
+        @test occursin("<strong><slate-color name=\"red\">91.0 %</slate-color></strong>", h)
+        @test occursin("<slate-color name=\"accent\"><em>low</em></slate-color>", h)
+        @test occursin("<a href=\"https://example.org\">Details</a>", h)
+        hex = R.markdown_html("[***short***]{#aBc} and ***[long]{#Ed1B2f}***")
+        @test occursin("<slate-color style=\"--deck-inline:#aBc\"><em><strong>short</strong></em></slate-color>", hex)
+        @test occursin("<em><strong><slate-color style=\"--deck-inline:#Ed1B2f\">long</slate-color></strong></em>", hex)
+        for literal in ("`[code]{.red}`", "```\n[code]{.red}\n```", "    [code]{.red}",
+                        "\\[escaped]{.red}", "[x]{.red;background:black}", "[x]{.red\" onclick=\"bad}",
+                        "`[code]{#abc}`", "[x]{#ab}", "[x]{#abcd}", "[x]{#abcde}", "[x]{#abcdef12}",
+                        "[x]{#12z}", "[x]{#abc;background:black}", "[x]{#fff\" onclick=\"bad}",
+                        "[x]{.$("a"^49)}", "[a][ref]{.red}\n\n[ref]: https://example.org")
+            html = R.markdown_html(literal)
+            @test !occursin("slate-color", html) && !occursin("style=", html)
+        end
+
+        @test occursin("<a href=\"https://example.org\">ref</a>{.red}",
+                       R.markdown_html("[ref]{.red}\n\n[ref]: https://example.org"))
+        @test occursin("<code>[x]{.red}", R.markdown_html("- item\n\n      [x]{.red}"))
+        @test R._md_kinds("<!--raw-typst #f[x]{.red}-->") == "<!--raw-typst #f[x]{.red}-->"
+        @test occursin("<slate-color name=\"red\">x</slate-color>", R.markdown_html("a < b and [x]{.red}"))
+        amounts = raw"[cost $5M]{.red} and [$x$ = 91 %]{#08B}"
+        live = R.markdown_html(amounts)
+        @test occursin("cost <span class=\"dollar\">\$</span>5M</slate-color>", live)
+        @test occursin(">\$x\$ = 91 %</slate-color>", live)
+        md = NS._md_for_typst(only(_mknb("#%% md id=c\n$amounts").report.cells))
+        @test occursin("<slate-color name=\"red\">cost \\\$5M</slate-color>", md)
+        @test occursin("<slate-color name=\"#08B\">\$x\$ = 91 %</slate-color>", md)
+
+        probe = "<!--raw-typst #context metadata(text.fill.to-hex())-->"
+        src = "#%% md id=a\n## Results\n\n{{ prose }} [{{ rate }} %$probe]{.accent} [other$probe]{.missing} plain$probe " *
+              "[***short$probe***]{#aBc} ***[long$probe]{#Ed1B2f}***"
+        nb = _mknb(src)
+        nb.deck_template = _tpl(; settings = "[palette]\nAlert_1 = \"#ba1234\"\n[roles]\naccent = \"#123456\"")
+        cell = only(nb.report.cells)
+        prose = RE.MimeChunk("text/markdown", Vector{UInt8}("[**low$probe**]{.Alert_1}"))
+        out(v, display = RE.MimeChunk[]) = RE.CellOutput("", display, Any[], Any[], RE.BindSpec[], v, nothing, nothing, 1.0)
+        cell.interp = [out("", [prose]), out("91.0")]
+        html = R.markdown_html(cell.source, cell.interp)
+        @test occursin("<slate-color name=\"Alert_1\"><strong>low", html)
+        @test occursin("<slate-color name=\"accent\"><span class=\"ival\" data-i=\"1\">91.0</span>", html)
+        _with_project(nb) do dir
+            values = NS._typst_query(joinpath(dir, "doc.typ"), "metadata")
+            fills = filter(v -> v isa String && startswith(v, "#"), values)
+            @test fills[1:2] == ["#ba1234", "#123456"]
+            @test fills[3] == fills[4] != fills[2]
+            @test fills[5:6] == ["#aabbcc", "#ed1b2f"]
+        end
+    end
+
     # The block kinds in the PDF (the `draw` dictionary of the slides preamble, the handlers of the
     # document preamble). A mark inside a paragraph records the text size there.
     @testset "block kinds in the PDF: paint, a template draw function, an unknown key" begin

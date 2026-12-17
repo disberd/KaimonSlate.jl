@@ -218,6 +218,40 @@ A length has the unit `u` (1/1920 of the slide width) or `em` (a multiple of the
 
 `text.sublist-size` sets the text size of a nested list, in em of the list around it. With `sublist-size = "0.85em"`, a list in a list is 0.85 of its size, and a list one level deeper is 0.85 of that. The markers, the numbers and the item spacing follow the text. The default `"1em"` gives each level the body size.
 
+### Inline colours
+
+Use `[text]{.name}` to change the colour of part of a line. For example, if your template defines `red`:
+
+```markdown
+The return link reaches [91.0 %]{.red}, below the target.
+```
+
+Slate looks for the name in `[palette]` first, then in `[roles]`. The base deck has roles such as `accent` and `dim`. To add `red` to a deck without that colour, put this in **Deck settings (TOML)**:
+
+```toml
+[palette]
+red = "#ed1b2f"
+```
+
+For a fixed colour, use `#RGB` or `#RRGGBB` without a dot. `[low]{#F00}` and `[low]{#ff0000}` give the same red.
+Slate accepts uppercase and lowercase hex digits. It leaves other lengths, including colours with an alpha channel, as text.
+
+Put bold and italic markers inside or outside the brackets. These examples combine both styles:
+
+```markdown
+[***Below target***]{#ED1B2F}
+***[Below target]{#F00}***
+[***Below target***]{.red}
+```
+
+Use `[{{ rate }} %]{.accent}` for a computed value. Other `{{ }}` values keep their usual style.
+Keep each span on one line. Put links outside the span. A span cannot contain another pair of square brackets.
+If the text in brackets matches a Markdown reference definition, Slate keeps the link.
+
+The live deck, slides PDF, and ESA PowerPoint export use the same names. PowerPoint keeps the text editable.
+Names start with a letter and contain up to 48 ASCII letters, digits, hyphens, or underscores.
+An unknown name keeps the surrounding colour. An invalid name leaves the markup visible.
+
 ### Block kinds
 
 Each kind of markdown block takes its look from the deck settings, on the live deck and in the PDF deck:

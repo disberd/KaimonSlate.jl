@@ -390,8 +390,11 @@ function deck_settings_css(s)
     cats = [string(":where(.deck-slide slate-admonition[category=\"", c, "\"]) { ",
                    join(("--deck-admonition-$k: $(_deck_css_value(s, v, "admonition", k));" for (k, v) in _sorted(d)), " "), " }\n")
             for (c, d) in _sorted(s["admonition"]) if d isa AbstractDict && !isempty(d)]
+    # Only names in the merged settings get a rule. The Markdown never supplies CSS.
+    colours = (":where(.deck-slide slate-color[name=\"$k\"]) { --deck-inline: $(ReportRender._fill_css(k)); }\n"
+               for k in sort!(union(collect(keys(s["palette"])), _DECK_ROLES)))
     return string(":where(.deck, .pp-frame, .deck-sheet, .deck-print) { ", join(root, " "), " }\n",
-                  ":where(.deck-slide) { ", join(slide, " "), " }\n", join(cats))
+                  ":where(.deck-slide) { ", join(slide, " "), " }\n", join(cats), join(colours))
 end
 
 # ── Typst: deck-settings.typ ──────────────────────────────────────────────────────────────────────

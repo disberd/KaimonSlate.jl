@@ -266,7 +266,7 @@ function _doc_spliced(c::Cell)
     for (i, e) in enumerate(exprs)
         o = i <= length(c.interp) ? c.interp[i] : nothing
         fence = ReportEngine._fence_call(e)
-        md = o === nothing ? nothing : _doc_markdown_value(o)
+        md = ReportRender._markdown_output(o)
         text = if fence !== nothing
             (o === nothing || ReportRender._is_empty_output(o)) ?
                 ReportEngine._md_fence_block(fence.lang, fence.body) : (native = false; "")
@@ -284,12 +284,6 @@ function _doc_spliced(c::Cell)
     return (s, native)
 end
 
-# A value whose only rich form is markdown is prose, spliced in as written.
-function _doc_markdown_value(o)
-    (o.exception === nothing && length(o.display) == 1 && only(o.display).mime == "text/markdown") || return nothing
-    return String(copy(only(o.display).data))
-end
-
 """
     _doc_markdown(ctx, c) -> (markdown, native)
 
@@ -305,6 +299,7 @@ function _doc_markdown(ctx::_ExportCtx, c::Cell)
     # tree and a path rewrite per writer; embedding the rendered cell carries it already.
     (occursin(r"!\[[^\]]*\]\((?!https?://)", s) || occursin(r"<img\s", s) ||
      occursin(r"\[@[\w:.-]", s) || occursin(r"\{\s*(width|height|align)\s*=", s)) && (native = false)
+    occursin(ReportRender._INLINE_COLOUR, s) && (native = false)
     haskey(ctx.figidx.numbers, c.id) && (native = false)
     # Prose whose values follow a control needs the embedded cell to follow it — but only when a sweep
     # actually shipped; with none, the values are fixed and plain markdown carries them.

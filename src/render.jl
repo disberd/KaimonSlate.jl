@@ -293,7 +293,8 @@ const _MD_SCAN = Regex(join((
     # code, literal: a fenced block (to its closing fence or the end), or an inline span
     raw"(?<code>^[ ]{0,3}(?<fence>`{3,}|~{3,})[^\n]*\n.*?(?:^[ ]{0,3}\k<fence>[`~]*[ \t]*$|\z)|(?<ticks>`+).+?(?<!`)\k<ticks>(?!`))",
     # math; display forms first so a `$…$` cannot split a `$$…$$`
-    raw"(?<math>\\\[.+?\\\]|\$\$.+?\$\$|\\\(.+?\\\)|(?<!\\)\$(?!\s)[^\$\n]+?(?<!\s)\$(?!\d))",
+    # A prose dollar inside a colour span cannot pair with the start of math after the span.
+    raw"(?<math>\\\[.+?\\\]|\$\$.+?\$\$|\\\(.+?\\\)|(?<!\\)\$(?!\s|[^\$\n\[]*\]\{[.#])[^\$\n]+?(?<!\s)\$(?!\d))",
     # a dollar that is prose, escaped or not
     raw"(?<dollar>\\?\$)"), "|"), "ms")
 

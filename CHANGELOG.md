@@ -25,6 +25,8 @@ were written when they went out. They are marked.
   A bad key, unit, or value gives a warning in the setting and the export dialog. A colour is a hex value, a `[palette]` name,
   or `slate.<name>`. Each value is a `--deck-*` custom property, and a slides export writes `deck-settings.typ` into the project.
   The setting `text.list-marker` sets the bullet colour (`accent`).
+- Use `[text]{.accent}` for a deck colour or `[text]{#ED1B2F}` for a fixed colour in slide Markdown.
+  The live deck and slides PDF keep bold and italic text inside the span.
 - Slate finds the kind of each markdown block once and writes an element around it: `<slate-key-message>`, `<slate-caption>`,
   `<slate-admonition>`, `<slate-figure>`, `<slate-table>`. They make no box outside a slide, and a slide stylesheet selects them.
   The base preamble has `base-draw`, one function for each kind. A template replaces one with `#let draw = (caption: it => …)`.

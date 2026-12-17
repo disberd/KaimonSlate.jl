@@ -16,6 +16,8 @@ Two things to know about the published GitHub releases for this package:
 
 ### Added
 
+- Slide exporters receive inline colours as `<slate-color name="accent">text</slate-color>` in Markdown.
+  The name can be a palette name, a colour role, or a hex colour.
 - `provide_deck_template!`, declaring a Typst deck template as bytes: the `.typ` source and named files such as a layout
   catalogue, art and fonts. A file name is a relative POSIX path, and a name that is absolute or has a `..` segment throws an
   `ArgumentError`. `deck_template()` returns the template as `(; hash, source, settings, files, body_width)`, and `extension_manifest()` gains a

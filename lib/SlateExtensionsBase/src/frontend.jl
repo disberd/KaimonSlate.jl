@@ -819,6 +819,11 @@ Each slide:
 | `"blocks"` | A `Vector` of `Dict`s, one for each block of the body, in reading order. |
 | `"cells"` | A `Vector` of `Dict`s, one for each grid cell (a `::: cell` of a `:::: grid`) of the slide, in the order of the document: `"path"` (the path of the grid cell; a block is in it when the `"path"` of the block starts with it), `"box"` (the whole grid cell, its pad included, or `nothing`), `"fill"` (a hex string, or `nothing` for no fill), `"align"` (`"left"`, `"center"` or `"right"`) and `"valign"` (`"top"`, `"middle"` or `"bottom"`). |
 
+Inline colours in Markdown use `<slate-color name="red">text</slate-color>`.
+Use a `name` of the form `#RGB` or `#RRGGBB` directly as an RGB colour.
+For other names, look in `settings["palette"]`, then in `settings["roles"]`.
+Keep the current colour if neither group has the name.
+
 Each block:
 
 | Key | Value |

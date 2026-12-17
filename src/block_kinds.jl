@@ -134,8 +134,21 @@ The parts joined with a line feed are the markdown with the block kinds marked (
 A block that is in a `<slate-…>` element already stays as it is, so a second call changes nothing.
 """
 function _md_blocks(src::AbstractString; plain::Bool = false, caption::Union{Nothing,Integer} = nothing,
-                    figure = Returns(false), only_admonitions::Bool = false, warns = nothing)
+                    figure = Returns(false), only_admonitions::Bool = false, warns = nothing, colours = false)
+    parser = _md_parser()
+    root = parser(_mask_math(src))
     lines = split(String(src), '\n'; keepempty = true)
+    if colours && occursin("]{", src)
+        # Keep the source lines of code and raw HTML, including blocks inside lists and quotes.
+        marked = split(_inline_colours(src, parser.refmap; live = !plain), '\n'; keepempty = true)
+        for (node, entering) in root
+            entering && node.t isa Union{CommonMark.CodeBlock,CommonMark.HtmlBlock} || continue
+            for i in node.sourcepos[1][1]:min(_last_line(node), length(lines))
+                marked[i] = lines[i]
+            end
+        end
+        lines = marked
+    end
     parts = @NamedTuple{kind::String, text::String}[]
     gap = String[]                                   # the lines since the last block
     next = 1                                         # the first line that is in no part yet
@@ -198,14 +211,31 @@ function _md_blocks(src::AbstractString; plain::Bool = false, caption::Union{Not
             end
         end
     end
-    walk(_md_parser()(_mask_math(src)), length(lines))
+    walk(root, length(lines))
     append!(gap, @view lines[next:end])
     isempty(gap) || push!(parts, (kind = "", text = join(gap, "\n")))
     return parts
 end
 
-"The markdown `src` with each block of a wrapped kind in its `<slate-<kind>>` element (see `_md_blocks`)."
-_md_kinds(src::AbstractString; kw...) = join((p.text for p in _md_blocks(src; kw...)), "\n")
+# The first match wins. A span can contain code or math, but a colour example inside
+# code or math stays literal. A shortcut reference takes precedence over a colour.
+const _INLINE_RGB = raw"#[0-9A-Fa-f]{3}(?:[0-9A-Fa-f]{3})?"
+const _INLINE_COLOUR = Regex(raw"(?<![!\\])\[([^\[\]\n]+)\]\{(?|\.([A-Za-z][A-Za-z0-9_-]{0,47})|(" * _INLINE_RGB * raw"))\}")
+const _INLINE_LITERAL = Regex(CommonMark.HTMLTAG * raw"|\]\([^\n)]*\)|\]\[[^\]\n]*\]|^ {0,3}\[[^\]\n]+\]:[^\n]*", "m")
+
+function _inline_colours(src, refs = (); live = false)
+    occursin("]{", src) || return src
+    function span(s)
+        body, name = match(_INLINE_COLOUR, s).captures
+        !isempty(refs) && haskey(refs, CommonMark.normalize_reference(body)) && return s
+        attr = live && startswith(name, '#') ? "style=\"--deck-inline:$name\"" : "name=\"$name\""
+        return "<slate-color $attr>$body</slate-color>"
+    end
+    return replace(src, _MD_SCAN => identity, _INLINE_LITERAL => identity, _INLINE_COLOUR => span)
+end
+
+"The markdown `src` with the elements for block kinds and inline colours."
+_md_kinds(src::AbstractString; kw...) = join((p.text for p in _md_blocks(src; colours = true, kw...)), "\n")
 
 # The source with each formula as one word on each of its lines, so that a `*` or a `_` of TeX is not
 # emphasis for the parser. The lines keep their numbers.
