@@ -263,7 +263,7 @@ end
 # `slate.pkg` agent tool — so both paths behave identically. `op` is "add" or "rm".
 function notebook_pkg_op!(nb::LiveNotebook, op::AbstractString, name::AbstractString;
                           target::AbstractString = "notebook")
-    (op in ("add", "rm", "update")) || return Dict{String,Any}("ok" => false, "message" => "bad op '$op'")
+    (op in ("add", "rm", "update", "develop")) || return Dict{String,Any}("ok" => false, "message" => "bad op '$op'")
     # `pkg_op` is a long worker round-trip (resolve + precompile — minutes on a fresh env) — run it OFF
     # nb.lock (protocol), serialized vs eval on the notebook's gate mutex. Holding nb.lock across it was a
     # teardown-deadlock hazard: a concurrent close/restart needing nb.lock would wedge behind the install.
@@ -606,6 +606,8 @@ const _BLOB_LOCK = ReentrantLock()
 # Match a whole `<img …src="data:image/…;base64,…"…>` so we can swap the src for a blob URL AND
 # inject width/height (reserving the aspect-ratio box → no layout shift when the image loads).
 const _IMG_RE = r"<img([^>]*?)src=\"data:(image/[A-Za-z0-9.+-]+);base64,([A-Za-z0-9+/=]+)\"([^>]*)>"
+# A `width=`/`height=` attribute the author wrote on the tag (not one inside `style`).
+const _IMG_DIM_ATTR_RE = r"(?:^|\s)(?:width|height)\s*="i
 function _blob_put!(key::AbstractString, mime::AbstractString, bytes::Vector{UInt8})
     lock(_BLOB_LOCK) do
         length(_BLOBS) > 800 && empty!(_BLOBS)   # crude cap; content-addressed keys re-populate on next render
@@ -663,8 +665,14 @@ function _externalize_blobs(nbid::AbstractString, html::AbstractString)
         # survives a server restart AND has a real byte source to re-inline into a travelling export.
         # Content-addressed → write-once; an oversized asset stays memory-only and recomputes on reopen.
         length(bytes) <= _PREVIEW_MAX_ASSET && _blob_put_durable!(key, mime, bytes)
+        # The natural size is only a layout reservation. An author who sized the image (a CSS width, or
+        # their own width/height attributes) must keep that size and its aspect ratio, so the attributes
+        # are left off when the tag already has its own, and marked otherwise: `img[data-slate-dims]`
+        # gets `height:auto` in the stylesheet, which keeps the ratio while a CSS width wins.
         dim = _png_dims(bytes)
-        sz = dim === nothing ? "" : string(" width=\"", dim[1], "\" height=\"", dim[2], "\"")
+        sized = occursin(_IMG_DIM_ATTR_RE, pre) || occursin(_IMG_DIM_ATTR_RE, post)
+        sz = (dim === nothing || sized) ? "" :
+             string(" width=\"", dim[1], "\" height=\"", dim[2], "\" data-slate-dims")
         # The blob URL hides the type; the full-window view scales vector images up to fit.
         vec = mime == "image/svg+xml" ? " data-vector" : ""
         string("<img", pre, "src=\"/api/", nbid, "/blob/", h, "\"", sz, vec, post, ">")

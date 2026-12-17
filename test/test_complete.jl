@@ -144,6 +144,17 @@ end
     @test occursin("/api/nbX/blob/", out)          # data-URI replaced with a cached blob URL
     @test !occursin("data:image", out)
     @test occursin("width=\"640\"", out) && occursin("height=\"480\"", out)   # dims reserved → no layout shift
+    @test occursin(" data-slate-dims", out)        # marked, so the stylesheet keeps the ratio under a CSS width
+    # A CSS width in `style` is not a dimension attribute: the natural size is still reserved, marked.
+    styled = NS._externalize_blobs("nbX", "<img src=\"data:image/png;base64,$png\" style=\"width:240px;float:right\" />")
+    @test occursin("width=\"640\"", styled) && occursin(" data-slate-dims", styled)
+    # The author's own width/height attributes are theirs: nothing is added over them.
+    for tag in ("<img width=\"200\" src=\"data:image/png;base64,$png\">",
+                "<img src=\"data:image/png;base64,$png\" height=\"50\">")
+        authored = NS._externalize_blobs("nbX", tag)
+        @test occursin("/api/nbX/blob/", authored)
+        @test !occursin("data-slate-dims", authored) && !occursin("\"640\"", authored) && !occursin("\"480\"", authored)
+    end
     m = match(r"/api/nbX/blob/([0-9a-f]+)", out)
     @test m !== nothing
     b = NS.blob_get("nbX/" * m.captures[1])
@@ -156,6 +167,21 @@ end
     svg = Base64.base64encode("<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"900\" height=\"620\"/>")
     svgout = NS._externalize_blobs("nbX", "<div class=\"disp img\"><img alt=\"output\" src=\"data:image/svg+xml;base64,$svg\"/></div>")
     @test occursin("/api/nbX/blob/", svgout) && occursin(" data-vector", svgout)
+end
+
+@testset "a package shipped beside the notebook is found for the missing-package prompt" begin
+    dir = mktempdir()
+    mkpath(joinpath(dir, "local", "Shipped"))
+    write(joinpath(dir, "local", "Shipped", "Project.toml"), "name = \"Shipped\"\n")
+    mkpath(joinpath(dir, "local", "Misnamed"))
+    write(joinpath(dir, "local", "Misnamed", "Project.toml"), "name = \"Other\"\n")
+    nb = (kernel = nothing, path = joinpath(dir, "nb.jl"), report = (meta = Dict{String,Any}(),))
+    @test NS._bundled_pkg_dir(nb, "Shipped") == joinpath(dir, "local", "Shipped")
+    @test NS._bundled_pkg_dir(nb, "Misnamed") == ""     # the directory must be the package it is named for
+    @test NS._bundled_pkg_dir(nb, "Absent") == ""
+    # Found through the asset base too, when the notebook file sits elsewhere.
+    elsewhere = (kernel = nothing, path = joinpath(mktempdir(), "nb.jl"), report = (meta = Dict{String,Any}("assetbase" => dir),))
+    @test NS._bundled_pkg_dir(elsewhere, "Shipped") == joinpath(dir, "local", "Shipped")
 end
 
 # `Mod.<tab>` enumerates `names(M; all=true, imported=true)`, which also returns everything M

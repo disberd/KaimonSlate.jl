@@ -107,11 +107,9 @@ were written when they went out. They are marked.
 
 ### Fixed
 
-- A `[@fig:label]` on a slide is `Figure N` in the PDF deck. It was a citation, and the reference printed as `(fig:label?)`.
 - A picture narrower than its column has its own box in the layout.
 - A missing image no longer stops the PDF export: the alt text shows, with an export warning. A cell error on a slide gives a warning.
 - An audio file from image syntax shows its controls.
-- A `{{ echart(…) }}` chart draws on the notebook page and the live deck at page load, not only after a theme change.
 - The PDF finds the block kinds of a markdown source before it drops the `:::` fence lines, as the live view does. So a block
   next to a fence line keeps its kind: an image in a `::: step` is a figure, and an emphasis paragraph in a `::: step` is a caption.
   The `:::` and `. . .` lines of a markdown output of a code cell no longer print as text.
@@ -120,6 +118,37 @@ were written when they went out. They are marked.
 - Two open notebooks that load different copies of one package each get the `provide_assets!` files
   of their own copy on the live page. The files of one copy went to both pages. This needs a
   SlateExtensionsBase with the directory key in `ext_asset_url`.
+
+## [2.6.1] - 2026-12-15
+
+### Added
+
+- When a notebook needs a package that ships with it (`local/<name>`, beside the notebook or in its
+  environment), the missing-package banner offers **Use the bundled copy**, which develops that
+  directory into the environment.
+
+### Changed
+
+- An exported bundle names its vendored packages in its `Project.toml` `[sources]`, so a machine
+  that resolves the bundle again, on another Julia version for instance, keeps the bundled copies.
+
+### Fixed
+
+- Opening a reconstructed bundle installs its packages again until an install finishes. A failed
+  install stops the open and shows Pkg's last lines.
+- A notebook page exported from a development checkout resolves KaimonSlate from the registry in
+  its `run.jl`. Only an app export uses the exporting checkout.
+- The hub index lists a notebook whose lock is held as busy, without its cell counts, and the rest
+  of the index loads.
+- An inlined output image keeps its proportions when the author sets only its width or height, and
+  a floated image stays inside its cell.
+- Launching an inactive notebook leaves one worker pill in the toolbar.
+- A `{{ echart }}` value in a markdown cell is drawn when the cell renders. It used to appear only
+  after a theme or palette change. The deck fits such a chart to its slide, and leaving the deck
+  resizes it. Slate skips the redraw when the inline chart has not changed. It disposes the chart
+  when the cell renders again or you delete the cell.
+- A `[@fig:label]` on a slide, or in its speaker notes, prints the figure number in the slides PDF.
+  It printed `(fig:label?)`, as if it were a citation with no entry.
 
 ## [2.6.0] - 2026-12-02
 
